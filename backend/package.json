@@ -23,10 +23,10 @@
   },
   "dependencies": {
     "@fastify/static": "^10.1.11",
-    "@fastify/swagger": "^9.9.4",
+    "@fastify/swagger": "^9.9.5",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "drizzle-orm": "^0.45.4",
-    "fast-json-stringify": "^7.3.6",
+    "fast-json-stringify": "^7.3.11",
     "fastify": "^5.12.8",
     "pg": "^8.23.1",
     "yaml": "^2.9.1",
