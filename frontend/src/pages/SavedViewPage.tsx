@@ -14,6 +14,7 @@ import { buildKanbanModel, type KanbanTask } from '../kanban/kanban-model.ts'
 import { useSignInRedirect } from '../sign-in-redirect.ts'
 import { TaskDialog } from '../tasks/TaskDialog.tsx'
 import type { Member } from '../tasks/TaskEditForm.tsx'
+import type { ApiTaskLink } from '../tasks/task-link.ts'
 import { describeCondition } from '../views/filter.ts'
 import { KIND_NAMES, type Named, placeOf, type SavedView } from '../views/saved-view.ts'
 import '../views/saved-views.css'
@@ -34,6 +35,8 @@ interface Opened {
   groups: Map<string, string>
   repositories: Map<string, string>
   flags: ApiRedFlag[]
+  /** The links of the covered projects' tasks, which can make a task red (SC-136). */
+  links: ApiTaskLink[]
   people: PeopleById
   /** For a Gantt: the calendar and each task's relations. */
   gantt: { calendar: ApiCalendar; relations: ApiRelations[] } | null
@@ -82,12 +85,13 @@ export function SavedViewPage() {
       const perProject = await Promise.all(
         view.projects.map(async (id) => {
           const at = `/projects/${encodeURIComponent(id)}`
-          const [project, members, flags] = await Promise.all([
+          const [project, members, flags, links] = await Promise.all([
             get<Named>(at),
             get<Member[]>(`${at}/members`),
             get<ApiRedFlag[]>(`${at}/red-flags`),
+            get<ApiTaskLink[]>(`${at}/task-links`),
           ])
-          return { project, members, flags }
+          return { project, members, flags, links }
         }),
       )
       const gantt =
@@ -114,6 +118,7 @@ export function SavedViewPage() {
           ]),
         ),
         flags: perProject.flatMap(({ flags }) => flags),
+        links: perProject.flatMap(({ links }) => links),
         people,
         gantt,
       })
@@ -233,7 +238,7 @@ export function SavedViewPage() {
         {view.kind === 'kanban' ? (
           <Kanban
             name={view.name}
-            model={buildKanbanModel(projects, loaded.tasks, loaded.flags)}
+            model={buildKanbanModel(projects, loaded.tasks, loaded.flags, [], loaded.links)}
             people={loaded.people}
             onMove={onMove}
             onOpen={onOpen}
@@ -248,6 +253,10 @@ export function SavedViewPage() {
               loaded.gantt?.relations ?? [],
               loaded.flags,
               loaded.gantt?.calendar ?? { weekendDays: [], holidays: [] },
+              null,
+              [],
+              null,
+              loaded.links,
             )}
             people={loaded.people}
             today={localDate(new Date())}

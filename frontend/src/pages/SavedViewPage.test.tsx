@@ -63,6 +63,8 @@ function answer(kind: string) {
       case '/api/repositories':
       case `/api/projects/${APOLLO}/red-flags`:
       case `/api/projects/${BOREALIS}/red-flags`:
+      case `/api/projects/${APOLLO}/task-links`:
+      case `/api/projects/${BOREALIS}/task-links`:
       case `/api/projects/${BOREALIS}/members`:
         return { status: 200, body: [] }
       case `/api/projects/${APOLLO}`:

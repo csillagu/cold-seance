@@ -18,3 +18,22 @@
 .task-relations__identifier {
   max-width: 360px;
 }
+
+/*
+ * The task link editor (SC-135): the linked task, and, while the two tasks' dates differ, the card
+ * in red with a note saying so (SC-136, FR-218).
+ */
+.task-link__task {
+  margin: 0;
+}
+
+.task-page__card.task-link--red {
+  border-color: var(--red-border);
+  background: var(--red-bg);
+}
+
+.task-link__note {
+  margin: 0;
+  color: var(--red-text);
+  font-size: 13px;
+}

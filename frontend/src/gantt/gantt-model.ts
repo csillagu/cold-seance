@@ -6,6 +6,7 @@
  */
 
 import type { PendingChange } from '../proposals/overlay.ts'
+import { type ApiTaskLink, linkReds } from '../tasks/task-link.ts'
 
 /** A task's status, as the API gives it. */
 export type TaskStatus = 'not-started' | 'in-progress' | 'on-hold' | 'done' | 'cancelled'
@@ -108,6 +109,10 @@ export interface GanttRow {
  */
 export interface UnscheduledRow {
   task: ApiTask
+  /** Whether it is shown in red: its dates differ from those of the task it is linked to. */
+  red: boolean
+  /** Why it is red, in words. */
+  note: string | null
   /** Its bar in the selected baseline, if it had dates there (FR-050). */
   baseline: BaselineBar | null
   /** How each proposal under review that would change it would make it (SC-068). */
@@ -237,7 +242,9 @@ function baselineBars(baseline: ApiBaseline | null): Map<string, BaselineBar> {
  * - With a baseline selected, each task it gives dates for has a baseline bar on them (FR-050).
  * - A task is red when a red flag of the project names it: its assigned people cannot do it in
  *   its time (FR-020), it is a fixed-date milestone that work it depends on would push (FR-013),
- *   or it starts before another project's milestone it depends on.
+ *   or it starts before another project's milestone it depends on. A linked task is red, with a
+ *   note naming the task it is linked to, while their planned dates differ (FR-218); an
+ *   unscheduled one too.
  * - The dependencies are the blocked-by relations between two rows; the one of a pushed fixed-date
  *   milestone on the work that pushes it is red. On a Gantt covering several projects, a
  *   dependency of a task on another project's milestone is drawn between them too, marked as
@@ -260,7 +267,9 @@ export function buildGanttModel(
   baseline: ApiBaseline | null = null,
   pending: readonly PendingChange[] = [],
   today: string | null = null,
+  links: readonly ApiTaskLink[] = [],
 ): GanttModel {
+  const linkRed = linkReds(links)
   const bars = baselineBars(baseline)
   const pendingOf = new Map<string, PendingBar[]>()
   const proposed: ProposedRow[] = []
@@ -276,6 +285,8 @@ export function buildGanttModel(
     else {
       unscheduled.push({
         task,
+        red: linkRed.has(task.id),
+        note: linkRed.get(task.id) ?? null,
         baseline: bars.get(task.id) ?? null,
         pending: pendingOf.get(task.id) ?? [],
       })
@@ -315,6 +326,8 @@ export function buildGanttModel(
       if (flag.blocker) redDependencies.add(`${flag.task.id}<${flag.blocker.id}`)
     }
   }
+  // A linked task whose dates differ from its linked task's (SC-136, FR-218).
+  for (const [id, note] of linkRed) redTasks.set(id, redTasks.get(id) ?? note)
 
   const rows: GanttRow[] = []
   const place = (id: string, depth: number) => {

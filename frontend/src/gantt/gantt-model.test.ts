@@ -223,7 +223,7 @@ describe('the Gantt model (SC-031)', () => {
   it('has no days when no task has dates', () => {
     expect(buildGanttModel([task('U')], [relations('U')], [], calendar)).toEqual({
       rows: [],
-      unscheduled: [{ task: task('U'), baseline: null, pending: [] }],
+      unscheduled: [{ task: task('U'), red: false, note: null, baseline: null, pending: [] }],
       proposed: [],
       baseline: null,
       dependencies: [],
@@ -357,7 +357,13 @@ describe('the baseline bars (SC-065)', () => {
       ['M', { start: '2027-03-11', finish: '2027-03-11' }],
     ])
     expect(model.unscheduled).toEqual([
-      { task: unscheduled, baseline: { start: '2027-03-02', finish: '2027-03-04' }, pending: [] },
+      {
+        task: unscheduled,
+        red: false,
+        note: null,
+        baseline: { start: '2027-03-02', finish: '2027-03-04' },
+        pending: [],
+      },
     ])
   })
 })
@@ -469,5 +475,36 @@ describe('the timeline of a plan with no dates (#228)', () => {
     expect(dated.days[0]?.date).toBe(
       buildGanttModel([a], [relations('A')], [], calendar).days[0]?.date,
     )
+  })
+})
+
+describe('linked tasks (SC-136, FR-218)', () => {
+  const linked = (taskId: string, red: boolean) => ({
+    taskId,
+    linkedTask: {
+      id: `${taskId}-other`,
+      projectId: 'project-borealis',
+      title: 'Other',
+      status: 'not-started' as const,
+      plannedStart: '2027-03-08',
+      plannedFinish: '2027-03-12',
+    },
+    red,
+  })
+
+  it('draws a linked task red, with a note, while its link is red, an unscheduled one too', () => {
+    const u = task('U')
+    const model = buildGanttModel([a, b, u], [], [], calendar, null, [], null, [
+      linked('A', true),
+      linked('B', false),
+      linked('U', true),
+    ])
+    expect(model.rows.map((row) => [row.task.id, row.red, row.note])).toEqual([
+      ['A', true, 'Dates differ from the linked task “Other”'],
+      ['B', false, null],
+    ])
+    expect(model.unscheduled.map((row) => [row.task.id, row.red, row.note])).toEqual([
+      ['U', true, 'Dates differ from the linked task “Other”'],
+    ])
   })
 })

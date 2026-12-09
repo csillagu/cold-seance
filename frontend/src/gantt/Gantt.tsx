@@ -766,10 +766,12 @@ function UnscheduledTaskRow({
       aria-label={task.title}
       data-task-id={task.id}
       data-unscheduled="true"
+      data-red={row.red}
       data-cancelled={cancelled}
       data-selected={selected}
       className={
         'gantt__row' +
+        (row.red ? ' gantt__row--red' : '') +
         (cancelled ? ' gantt__row--cancelled' : '') +
         (selected ? ' gantt__row--selected' : '')
       }
@@ -786,6 +788,7 @@ function UnscheduledTaskRow({
         {!row.pending.some((bar) => bar.start !== null) && (
           <span className="gantt__unscheduled">
             No planned dates{cancelled ? ', cancelled' : ''}
+            {row.note ? ` · ${row.note}` : ''}
           </span>
         )}
         {drawing && mode && (

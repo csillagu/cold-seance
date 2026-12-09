@@ -8,6 +8,7 @@ import { SubscriptionControl } from '../notifications/SubscriptionControl.tsx'
 import { useSignInRedirect } from '../sign-in-redirect.ts'
 import { AssignmentEditor, PersonLoadField } from '../tasks/AssignmentEditor.tsx'
 import { EligibilityEditor } from '../tasks/EligibilityEditor.tsx'
+import { LinkSection } from '../tasks/LinkSection.tsx'
 import type { PeopleOnTask, Person } from '../tasks/PersonChip.tsx'
 import { RelationsSection } from '../tasks/RelationsSection.tsx'
 import { RepositoryField, TaskDetailsFields } from '../tasks/TaskDetailsFields.tsx'
@@ -36,6 +37,8 @@ import {
   sameExpression,
 } from '../tasks/eligibility.ts'
 import { NOT_VISIBLE } from './ProjectPage.tsx'
+import { canEditPlan } from './project-context.ts'
+import type { Role } from './roles.ts'
 import '../tasks/task-editors.css'
 import '../tasks/task-details.css'
 import './pages.css'
@@ -55,7 +58,7 @@ interface Task extends DetailedTask {
 
 interface Loaded {
   task: Task
-  project: { id: string; name: string }
+  project: { id: string; name: string; role?: Role }
   members: Person[]
   /** The people on the task, by username; it names those the members no longer list. */
   onTask: Person[]
@@ -92,7 +95,7 @@ export function TaskPage() {
       const task = await get<Task>(`/tasks/${id}`)
       const project = encodeURIComponent(task.projectId)
       const [found, members, onTask] = await Promise.all([
-        get<{ id: string; name: string }>(`/projects/${project}`),
+        get<{ id: string; name: string; role?: Role }>(`/projects/${project}`),
         get<Person[]>(`/projects/${project}/members`),
         get<Person[]>(`/tasks/${id}/people`),
       ])
@@ -197,6 +200,9 @@ function TaskEditors({
       <DetailsSection key={`d-${JSON.stringify(task)}`} task={task} save={save} />
       <RepositorySection key={`r-${task.repositoryId ?? ''}`} task={task} send={send} />
       <RelationsSection task={task} projectName={project.name} onChanged={reload} />
+      {task.milestone ? null : (
+        <LinkSection key={`l-${task.id}`} task={task} canEdit={canEditPlan(project.role)} />
+      )}
       {task.milestone ? (
         <p className="page__note">
           A milestone takes no time: no one can be eligible for it or assigned to it.
