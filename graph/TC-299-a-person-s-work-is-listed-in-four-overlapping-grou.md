@@ -24,7 +24,7 @@ Verify that the MCP server lists the tasks a person is assigned to as overdue, i
 
 ## Procedure
 
-1. Through the MCP server, with `alice`'s token, list `bob`'s work.
+1. Through the MCP server, with `alice`'s token, list `bob`'s work, choosing no number of days for starting soon, so that the default of 7 applies.
 2. The same, choosing 14 days for starting soon.
 3. Through the MCP server, with `bob`'s token, list the caller's own work.
 

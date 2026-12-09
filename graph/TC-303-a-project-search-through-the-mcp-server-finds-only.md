@@ -4,7 +4,7 @@ Verifies [FR-226](FR-226-let-the-mcp-server-search-projects-by-part-of-thei.md).
 
 ## Intent
 
-Verify that the MCP server finds the projects the caller can read whose name contains the search text, whatever its case, as the REST API's project search does.
+Verify that the MCP server finds the projects the caller can read whose name contains the search text, whatever its case.
 
 ## Inputs
 
@@ -14,11 +14,10 @@ Verify that the MCP server finds the projects the caller can read whose name con
 ## Procedure
 
 1. Through the MCP server, with `alice`'s token, search projects for `APOL`.
-2. Through the REST API, with `alice`'s token, search projects for `APOL`.
 
 ## Expected response
 
-- Step 1 answers `Apollo` and `Mission apollonia`, as step 2 does.
+- Step 1 answers exactly two projects: `Apollo` and `Mission apollonia`.
 
 ## Negative assertions
 
