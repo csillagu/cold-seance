@@ -12,6 +12,7 @@ import { errorBody, NOT_VISIBLE, STATUS, withoutQueryParams } from '../api/error
 import { notification } from '../api/notifications.ts'
 import { project } from '../api/projects.ts'
 import { proposal } from '../api/proposals.ts'
+import { taskLink } from '../api/task-links.ts'
 import { relations } from '../api/task-relations.ts'
 import { task } from '../api/tasks.ts'
 import type { Caller } from '../service/caller.ts'
@@ -29,6 +30,7 @@ interface TokenOwners {
 
 /** The service layer as the MCP server's tools call it (DD-039). */
 export type McpServices = Pick<Services, 'notifications' | 'projects' | 'proposals' | 'tasks'> & {
+  taskLinks: Pick<Services['taskLinks'], 'listLinks'>
   taskRelations: Pick<Services['taskRelations'], 'getRelations'>
   apiTokens: TokenOwners
 }
@@ -41,10 +43,11 @@ const uuid = { type: 'string', format: 'uuid' } as const
 /** A project's plan as the `read_plan` tool answers it. */
 const plan = {
   type: 'object',
-  required: ['tasks', 'relations'],
+  required: ['tasks', 'relations', 'links'],
   properties: {
     tasks: { type: 'array', items: task },
     relations: { type: 'array', items: relations },
+    links: { type: 'array', items: taskLink },
   },
 } as const
 
@@ -102,7 +105,9 @@ function tools(services: McpServices): readonly ToolDefinition[] {
         description:
           "Reads a project's plan: its tasks, as the REST API's `GET /api/projects/{projectId}/" +
           "tasks` gives them, and each task's relations (parent, subtasks, blocked by), as " +
-          '`GET /api/tasks/{taskId}/relations` gives them, in the same order as the tasks.',
+          '`GET /api/tasks/{taskId}/relations` gives them, in the same order as the tasks; and ' +
+          'the links of its tasks to tasks of other projects you can read, as `GET /api/' +
+          'projects/{projectId}/task-links` gives them.',
         inputSchema: {
           type: 'object',
           required: ['projectId'],
@@ -112,12 +117,14 @@ function tools(services: McpServices): readonly ToolDefinition[] {
         annotations: { readOnlyHint: true },
       },
       call: async (caller, args) => {
-        const tasks = await services.tasks.listTasks(caller, idArgument(args.projectId))
+        const projectId = idArgument(args.projectId)
+        const tasks = await services.tasks.listTasks(caller, projectId)
         const taskRelations = []
         for (const t of tasks) {
           taskRelations.push(await services.taskRelations.getRelations(caller, t.id))
         }
-        return write.plan({ tasks, relations: taskRelations })
+        const links = await services.taskLinks.listLinks(caller, projectId)
+        return write.plan({ tasks, relations: taskRelations, links })
       },
     },
     {
@@ -143,7 +150,8 @@ function tools(services: McpServices): readonly ToolDefinition[] {
           '`title`); `update-task`: `task`, `fields`; `set-parent`: `task`, `parent` (or null); ' +
           '`add-blocker` and `remove-blocker`: `task`, `blocker`; `set-status`: `task`, ' +
           '`status` (`in-progress`, `on-hold` or `done`); `cancel-task`: `task`; ' +
-          '`assign-repository`: `task`, `repositoryId`. A task is named `{ "taskId": <id> }`, ' +
+          '`assign-repository`: `task`, `repositoryId`; `link-task`: `task`, `linkedTask` (a ' +
+          'task of another project); `unlink-task`: `task`. A task is named `{ "taskId": <id> }`, ' +
           'or `{ "newTask": <key> }` for one a create-task change of the same group creates. ' +
           "`fields` are those a task is created or changed with. Only a project's read-write " +
           'members and admins, of each project it changes, can create a proposal. Answers the ' +

@@ -87,6 +87,8 @@ function fakeProject(overrides: Record<string, FakeAnswer> = {}) {
         return { status: 200, body: { id: APOLLO, name: 'Apollo', role: 'read-write' } }
       case `/api/projects/${APOLLO}/tasks`:
         return { status: 200, body: tasks }
+      case `/api/projects/${APOLLO}/task-links`:
+        return { status: 200, body: [] }
       case `/api/projects/${APOLLO}/red-flags`:
         return {
           status: 200,

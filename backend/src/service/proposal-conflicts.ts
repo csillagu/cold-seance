@@ -20,7 +20,7 @@ export interface ProposalConflict {
   reason: ConflictReason
   /**
    * The inputs of the change that someone else edited, named as the change names them: a field it
-   * gives (`plannedStart`, `personLoad`, ...), or `parent`, `blocker`, `status` or `repository`.
+   * gives (`plannedStart`, `personLoad`, ...), or `parent`, `blocker`, `status`, `repository` or `link`.
    * Empty for a deleted task.
    */
   inputs: string[]
@@ -72,6 +72,9 @@ export function changedInputs(change: StoredChange): ChangedInput[] {
       return [{ name: 'status', keys: ['status'] }]
     case 'assign-repository':
       return [{ name: 'repository', keys: ['repository'] }]
+    case 'link-task':
+    case 'unlink-task':
+      return [{ name: 'link', keys: ['link'] }]
     default:
       return []
   }
@@ -106,6 +109,12 @@ export function editedKeys(action: string, details: Record<string, unknown>): st
       return ['status']
     case 'task.repository-assigned':
       return ['repository']
+    // A link made or removed from this task. One made or removed from the task at its other end is
+    // recorded as that task's (SRC-303), so it is not seen here; applying the change then refuses
+    // it if it can no longer be made.
+    case 'task.linked':
+    case 'task.unlinked':
+      return ['link']
     default:
       return []
   }

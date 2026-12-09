@@ -63,6 +63,9 @@ Load it into a tool such as [Swagger Editor](https://editor.swagger.io/) or Post
 | The relations of every task of a project, or of a saved view | `GET /api/projects/{projectId}/task-relations`, `GET /api/saved-views/{viewId}/task-relations` |
 | Set its parent | `PUT /api/tasks/{taskId}/parent` with `{ "parentId": ... }`, or `null` |
 | Add, remove a blocker | `POST /api/tasks/{taskId}/blocked-by` with `{ "blockerId": ... }`, `DELETE /api/tasks/{taskId}/blocked-by/{blockerId}` |
+| A task's link to a task of another project, and whether both are red | `GET /api/tasks/{taskId}/link` |
+| The links of every task of a project | `GET /api/projects/{projectId}/task-links` |
+| Link a task, remove its link | `PUT /api/tasks/{taskId}/link` with `{ "linkedTaskId": ... }`, `DELETE /api/tasks/{taskId}/link` |
 | A project's red flags | `GET /api/projects/{projectId}/red-flags` |
 | The Gantt as Mermaid | `GET /api/projects/{projectId}/gantt/mermaid` |
 | Your notifications | `GET /api/notifications` |

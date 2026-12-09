@@ -12,6 +12,7 @@ import type { ProjectRoleService } from './project-roles.ts'
 import type { Proposal, StoredChange, TaskRef } from './proposals.ts'
 import { detectRedFlags } from './red-flags.ts'
 import { TaskCancellationService } from './task-cancellation.ts'
+import { TaskLinkService } from './task-links.ts'
 import { TaskRelationService } from './task-relations.ts'
 import { TaskRepositoryService } from './task-repository.ts'
 import { TaskStatusService, type Today } from './task-status.ts'
@@ -65,6 +66,7 @@ export async function applyChanges(
     relations: new TaskRelationService(db, audit, roles, context.filter, changes),
     status: new TaskStatusService(db, audit, roles, context.today),
     cancellation: new TaskCancellationService(db, audit, roles, changes),
+    links: new TaskLinkService(db, audit, roles),
     repository: new TaskRepositoryService(db, audit, roles, context.projectRepositories, changes),
   }
   const created = new Map<string, string>()
@@ -107,6 +109,12 @@ export async function applyChanges(
         return
       case 'assign-repository':
         await make.repository.assignRepository(caller, idOf(change.task), change.repositoryId)
+        return
+      case 'link-task':
+        await make.links.link(caller, idOf(change.task), idOf(change.linkedTask))
+        return
+      case 'unlink-task':
+        await make.links.unlink(caller, idOf(change.task))
         return
     }
   }

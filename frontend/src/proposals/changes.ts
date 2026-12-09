@@ -42,6 +42,7 @@ const INPUT_LABELS: Readonly<Record<string, string>> = {
   blocker: 'blocker',
   status: 'status',
   repository: 'repository',
+  link: 'link to a task of another project',
 }
 
 /** The statuses a proposal can set (FR-205), as the screens say them. */
@@ -138,6 +139,10 @@ export function describeChange(
       return `Cancel ${task}`
     case 'assign-repository':
       return `Assign ${task} to a repository`
+    case 'link-task':
+      return `Link ${task} to ${taskName(change.linkedTask, names, groups)} of another project`
+    case 'unlink-task':
+      return `Remove the link of ${task}`
     default:
       return `${change.kind} of ${task}`
   }

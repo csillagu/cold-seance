@@ -39,6 +39,10 @@ const change = {
     blocker: { ...taskRef, description: 'An add-blocker or remove-blocker change' },
     status: { type: 'string', description: 'A set-status change' },
     repositoryId: { type: 'string', format: 'uuid', description: 'An assign-repository change' },
+    linkedTask: {
+      ...taskRef,
+      description: 'A link-task change: the task of another project the task is linked to',
+    },
   },
 } as const
 
@@ -166,7 +170,8 @@ export const proposalRoutes: FastifyPluginAsync<RouteGroupOptions> = async (
           '`update-task`: `task`, `fields`; `set-parent`: `task`, `parent` (or null); ' +
           '`add-blocker` and `remove-blocker`: `task`, `blocker`; `set-status`: `task`, ' +
           '`status` (`in-progress`, `on-hold` or `done`); `cancel-task`: `task`; ' +
-          '`assign-repository`: `task`, `repositoryId`. A task is named `{ "taskId": <id> }`, ' +
+          '`assign-repository`: `task`, `repositoryId`; `link-task`: `task`, `linkedTask` (a ' +
+          'task of another project); `unlink-task`: `task`. A task is named `{ "taskId": <id> }`, ' +
           'or `{ "newTask": <key> }` for one a create-task change of the same group creates. ' +
           "`fields` are those a task is created or changed with. Only the project's read-write " +
           'members and admins, of each project it changes, can create a proposal, and only ' +

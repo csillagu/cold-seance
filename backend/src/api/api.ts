@@ -27,6 +27,7 @@ import { repositoryRoutes } from './repositories.ts'
 import { groupSavedViewRoutes, projectSavedViewRoutes, savedViewRoutes } from './saved-views.ts'
 import { seedingRoutes } from './seeding.ts'
 import { sessionRoutes } from './session.ts'
+import { projectTaskLinkRoutes, taskLinkRoutes } from './task-links.ts'
 import { taskPeopleRoutes } from './task-people.ts'
 import { projectTaskRelationRoutes, taskRelationRoutes } from './task-relations.ts'
 import {
@@ -83,6 +84,7 @@ export const routeGroups: readonly ApiRouteGroup[] = [
   { prefix: '/projects', routes: projectRoutes },
   { prefix: '/projects', routes: projectMemberRoutes },
   { prefix: '/projects', routes: projectTaskRoutes },
+  { prefix: '/projects', routes: projectTaskLinkRoutes },
   { prefix: '/projects', routes: projectTaskRelationRoutes },
   { prefix: '/projects', routes: projectProposalRoutes },
   { prefix: '/projects', routes: projectRepositoryRoutes },
@@ -102,6 +104,7 @@ export const routeGroups: readonly ApiRouteGroup[] = [
   { prefix: '/repository-requests', routes: repositoryRequestRoutes },
   { prefix: '/saved-views', routes: savedViewRoutes },
   { prefix: '/tasks', routes: taskRoutes },
+  { prefix: '/tasks', routes: taskLinkRoutes },
   { prefix: '/tasks', routes: taskPeopleRoutes },
   { prefix: '/tasks', routes: taskRelationRoutes },
   { prefix: '/tasks', routes: taskStatusRoutes },

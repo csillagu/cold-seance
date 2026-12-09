@@ -109,6 +109,32 @@ describe('buildKanbanModel', () => {
     expect(cards.get('D')).toMatchObject({ red: false, note: null })
   })
 
+  it('makes a linked card red, with a note, while its link is red (SC-136, FR-218)', () => {
+    const other = {
+      id: 'b1',
+      projectId: BOREALIS.id,
+      title: 'B1',
+      status: 'not-started' as const,
+      plannedStart: '2027-03-08',
+      plannedFinish: '2027-03-12',
+    }
+    const model = buildKanbanModel(
+      [APOLLO, BOREALIS],
+      [task('A1'), task('A2')],
+      [],
+      [],
+      [
+        { taskId: 'A1', linkedTask: other, red: true },
+        { taskId: 'A2', linkedTask: other, red: false },
+      ],
+    )
+    const cards = model.columns[0]?.unscheduled ?? []
+    expect(cards.map((card) => [card.task.id, card.red, card.note])).toEqual([
+      ['A1', true, 'Dates differ from the linked task “B1” in Borealis'],
+      ['A2', false, null],
+    ])
+  })
+
   it('names the project on each card only when it shows several projects', () => {
     const tasks = [task('A'), task('B', { projectId: BOREALIS.id })]
     const one = buildKanbanModel([APOLLO], [tasks[0]!], [])

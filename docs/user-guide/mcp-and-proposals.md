@@ -54,7 +54,7 @@ A request without a working token is refused with `401`. A browser sign-in does 
 | Tool | Arguments | What it does |
 | --- | --- | --- |
 | `list_projects` | none | Lists the projects the token's account can read, by id and name. |
-| `read_plan` | `projectId` | Reads a project's tasks, with all their fields, and each task's relations: parent, subtasks, blocked by. |
+| `read_plan` | `projectId` | Reads a project's tasks, with all their fields, each task's relations (parent, subtasks, blocked by), and its tasks' links to tasks of other projects you can read. |
 | `read_notifications` | none | Reads the account's notifications, newest first, without marking them. |
 | `create_proposal` | `groups` | Creates a proposal from groups of changes, for people to review. |
 
@@ -103,6 +103,8 @@ The kinds of change:
 | `set-status` | `task`, `status` (`in-progress`, `on-hold` or `done`) | Sets the task's status. |
 | `cancel-task` | `task` | Cancels the task. |
 | `assign-repository` | `task`, `repositoryId` | Assigns the task to a repository, which creates its GitHub issue once approved. |
+| `link-task` | `task`, `linkedTask` | Links the task to a task of another project. Only the task's project approves it. |
+| `unlink-task` | `task` | Removes the task's link to a task of another project. |
 
 A task is named as `{ "taskId": "<id>" }`, or as `{ "newTask": "<key>" }` for one that a `create-task` change in the same group creates.
 

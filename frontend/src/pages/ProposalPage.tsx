@@ -126,6 +126,18 @@ export function ProposalPage() {
         projects: new Map(projects.map(({ project }) => [project.id, project.name])),
         tasks: new Map(projects.flatMap(({ tasks }) => tasks.map((t) => [t.id, t.title] as const))),
       }
+      // A link-task change names a task of another project, which the projects above may not hold;
+      // its title is read where the reader can read it (SRC-303).
+      const linked = proposal.groups.flatMap((group) =>
+        group.changes.flatMap((change) => {
+          const id = change.linkedTask?.taskId
+          return id !== undefined && !names.tasks.has(id) ? [id] : []
+        }),
+      )
+      for (const id of new Set(linked)) {
+        const found = await get<PlanTask>(`/tasks/${encodeURIComponent(id)}`).catch(() => null)
+        if (found) names.tasks.set(found.id, found.title)
+      }
       setLoaded({
         state: 'loaded',
         proposal,

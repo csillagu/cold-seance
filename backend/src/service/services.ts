@@ -27,6 +27,7 @@ import { SavedViewService } from './saved-views.ts'
 import { SeedingService, type SeedingSource } from './seeding.ts'
 import { SessionService } from './sessions.ts'
 import { TaskCancellationService } from './task-cancellation.ts'
+import { TaskLinkService } from './task-links.ts'
 import { TaskPeopleService } from './task-people.ts'
 import { TaskRelationService } from './task-relations.ts'
 import { TaskRepositoryService } from './task-repository.ts'
@@ -88,6 +89,8 @@ export interface Services {
   tasks: TaskService
   /** Cancelling a task, which passes its blockers on to the tasks it blocked (SC-038). */
   taskCancellation: TaskCancellationService
+  /** The links between a task and a task of another project, and their red (SC-133). */
+  taskLinks: TaskLinkService
   /** Who a task's eligibility and assignment name, for the editors (SC-099, SC-100). */
   taskPeople: TaskPeopleService
   taskRelations: TaskRelationService
@@ -204,6 +207,7 @@ export function createServices(db: Database, options: ServiceOptions = {}): Serv
     sessions: new SessionService(db),
     tasks,
     taskCancellation: new TaskCancellationService(db, audit, projectRoles, changes),
+    taskLinks: new TaskLinkService(db, audit, projectRoles),
     taskPeople: new TaskPeopleService(db, tasks),
     taskRelations,
     taskRepository: new TaskRepositoryService(

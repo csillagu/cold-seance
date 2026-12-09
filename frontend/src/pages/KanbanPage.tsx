@@ -14,6 +14,7 @@ import {
 import { useSignInRedirect } from '../sign-in-redirect.ts'
 import { TaskDialog } from '../tasks/TaskDialog.tsx'
 import type { Member } from '../tasks/TaskEditForm.tsx'
+import type { ApiTaskLink } from '../tasks/task-link.ts'
 import { useProject } from './project-context.ts'
 
 type Loaded =
@@ -49,9 +50,10 @@ export function KanbanPage() {
     async (signal?: AbortSignal) => {
       const get = <T,>(path: string) => api<T>(path, { signal })
       const base = `/projects/${encodeURIComponent(project.id)}`
-      const [tasks, flags, members, proposals] = await Promise.all([
+      const [tasks, flags, links, members, proposals] = await Promise.all([
         get<KanbanTask[]>(`${base}/tasks`),
         get<ApiRedFlag[]>(`${base}/red-flags`),
+        get<ApiTaskLink[]>(`${base}/task-links`),
         get<Member[]>(`${base}/members`),
         loadOverlay(project.id, signal),
       ])
@@ -64,7 +66,7 @@ export function KanbanPage() {
       })
       setLoaded({
         state: 'loaded',
-        model: buildKanbanModel(projects, tasks, flags, pending),
+        model: buildKanbanModel(projects, tasks, flags, pending, links),
         people,
         proposals: proposals && pendingSummaries(proposals, pending),
       })

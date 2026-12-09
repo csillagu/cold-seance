@@ -38,6 +38,8 @@ export interface ApiChange {
   blocker?: ApiTaskRef
   status?: string
   repositoryId?: string
+  /** A link-task change: the task of another project it links its task to (SRC-303). */
+  linkedTask?: ApiTaskRef
 }
 
 /** A group of changes, kept, edited or dropped as one (DD-023). */

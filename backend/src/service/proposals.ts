@@ -442,10 +442,15 @@ function refsOf(change: ProposedChange): TaskRef[] {
   return change.kind === 'create-task' ? [] : [change.task, ...otherRefsOf(change)]
 }
 
-/** The tasks a change names besides the one it changes: a parent or a blocker. */
+/**
+ * The tasks a change names besides the one it changes: a parent, a blocker, or the task of another
+ * project it links the task to. A link change belongs to the project of the task it links or
+ * unlinks (SRC-303), whose part of the proposal approves it.
+ */
 function otherRefsOf(change: ProposedChange): TaskRef[] {
   if (change.kind === 'set-parent') return change.parent === null ? [] : [change.parent]
   if (change.kind === 'add-blocker' || change.kind === 'remove-blocker') return [change.blocker]
+  if (change.kind === 'link-task') return [change.linkedTask]
   return []
 }
 
@@ -553,6 +558,14 @@ const CHANGE_CHECKS: Record<ProposalChangeKind, ChangeCheck> = {
       task: validRef(value.task),
       repositoryId: validId(value.repositoryId, 'repository'),
     }
+  },
+  'link-task': (value) => {
+    unknownKeys(value, ['kind', 'task', 'linkedTask'], 'A link-task change')
+    return { kind: 'link-task', task: validRef(value.task), linkedTask: validRef(value.linkedTask) }
+  },
+  'unlink-task': (value) => {
+    unknownKeys(value, ['kind', 'task'], 'An unlink-task change')
+    return { kind: 'unlink-task', task: validRef(value.task) }
   },
 }
 

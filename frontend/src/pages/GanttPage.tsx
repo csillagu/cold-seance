@@ -23,6 +23,7 @@ import {
 import { useSignInRedirect } from '../sign-in-redirect.ts'
 import { TaskDialog } from '../tasks/TaskDialog.tsx'
 import type { Member } from '../tasks/TaskEditForm.tsx'
+import type { ApiTaskLink } from '../tasks/task-link.ts'
 import { useProject } from './project-context.ts'
 
 /** A baseline of the project as the API lists it (`GET /projects/{id}/baselines`). */
@@ -36,6 +37,8 @@ interface Plan {
   tasks: KanbanTask[]
   relations: ApiRelations[]
   flags: ApiRedFlag[]
+  /** The links of its tasks to tasks of other projects, which can make a task red (SC-136). */
+  links: ApiTaskLink[]
   calendar: ApiCalendar
   baselines: BaselineSummary[]
   people: PeopleById
@@ -97,20 +100,23 @@ export function GanttPage() {
     async (signal?: AbortSignal) => {
       const get = <T,>(path: string) => api<T>(path, { signal })
       const base = `/projects/${encodeURIComponent(project.id)}`
-      const [tasks, relations, flags, calendar, members, baselines, proposals] = await Promise.all([
-        get<KanbanTask[]>(`${base}/tasks`),
-        get<ApiRelations[]>(`${base}/task-relations`),
-        get<ApiRedFlag[]>(`${base}/red-flags`),
-        get<ApiCalendar>('/calendar'),
-        get<Member[]>(`${base}/members`),
-        get<BaselineSummary[]>(`${base}/baselines`),
-        loadOverlay(project.id, signal),
-      ])
+      const [tasks, relations, flags, links, calendar, members, baselines, proposals] =
+        await Promise.all([
+          get<KanbanTask[]>(`${base}/tasks`),
+          get<ApiRelations[]>(`${base}/task-relations`),
+          get<ApiRedFlag[]>(`${base}/red-flags`),
+          get<ApiTaskLink[]>(`${base}/task-links`),
+          get<ApiCalendar>('/calendar'),
+          get<Member[]>(`${base}/members`),
+          get<BaselineSummary[]>(`${base}/baselines`),
+          loadOverlay(project.id, signal),
+        ])
       setLoaded({
         state: 'loaded',
         tasks,
         relations,
         flags,
+        links,
         calendar,
         baselines,
         people: new Map(members.map((member) => [member.accountId, member.username])),
@@ -251,6 +257,7 @@ export function GanttPage() {
             baseline,
             pending,
             today,
+            loaded.links,
           )
         : null,
     [loaded, baseline, pending, today],
