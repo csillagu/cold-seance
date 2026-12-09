@@ -50,6 +50,17 @@ On GitHub, a fixed-date milestone's issue is put in a GitHub milestone of its ow
 
 **Milestones across projects.** A task can be blocked by a milestone of another project, if you can read that project. If the milestone moves past the start of the task that depends on it, the dependency turns red in your project, and both projects' owners are notified. Your task is not moved: no project's plan ever changes because of another project.
 
+## Linked tasks across projects
+
+A part of a plan can be handed to a project of its own, which plans it in more detail: the main project keeps one task for the part, and that task is linked to a task of the other project. Link it from the **Linked task** section of the task's page, by choosing the other project and then its task. You can do this from either side if you have the read-write role in your own project and can read the other one; the other project does not need to agree.
+
+- A task is linked to one task at most, and a milestone cannot be linked.
+- The link constrains nothing: moving, finishing or cancelling either task changes nothing in the other project.
+- While the two tasks' planned starts or planned finishes differ, both are shown in red, on the Gantt, on the Kanban board and on their pages, each in its own project. A task with no planned date differs from one that has a date. A cancelled task is never red because of its link. Nobody is notified, and nothing warns you before a change makes the dates differ.
+- The link, and its red, show only to people who can read both projects.
+- Remove the link from the same section, from either side, by the same rules.
+- If people are assigned to both tasks, set their load on the main project's task to 0, so that it is not counted twice.
+
 ## Subtasks and dependencies
 
 There are three kinds of constraint, set on the task's page, or by drawing on the Gantt:
