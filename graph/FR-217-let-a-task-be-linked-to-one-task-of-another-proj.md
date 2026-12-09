@@ -8,4 +8,4 @@ The system must let a task be linked to one task of another project, and reject 
 
 It serves [UC-040](UC-040-delegate-part-of-a-plan-to-another-project.md).
 
-Origin: composed by Claude from the items linked above, for issue #286. The wording is Claude's, not the stakeholder's; every obligation rests on a linked item. Whether the other project must agree to a link, and which role the person linking needs in their own project, are not stated.
+Origin: composed by Claude from the items linked above, for issue #286. The wording is Claude's, not the stakeholder's; every obligation rests on a linked item.
