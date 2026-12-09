@@ -150,7 +150,20 @@ export class ProjectRoleService implements ProjectRoles {
    * applying (FR-112).
    */
   async readableProjects(accountId: string, executor: Executor = this.#db): Promise<Set<string>> {
-    if (!isUuid(accountId)) return new Set()
+    const roles = await this.projectRolesOf(accountId, executor)
+    const readable = [...roles].filter(([, role]) => allows(role, 'read'))
+    return new Set(readable.map(([projectId]) => projectId))
+  }
+
+  /**
+   * The person's role in each project they hold one in, as `roleOf` answers it: the highest of
+   * the role held directly and those held through groups (FR-112), by project id.
+   */
+  async projectRolesOf(
+    accountId: string,
+    executor: Executor = this.#db,
+  ): Promise<Map<string, ProjectRole>> {
+    if (!isUuid(accountId)) return new Map()
     const direct = await executor
       .select({ projectId: projectMembers.projectId, role: projectMembers.role })
       .from(projectMembers)
@@ -160,8 +173,12 @@ export class ProjectRoleService implements ProjectRoles {
     for (const { projectId, role } of [...direct, ...throughGroups]) {
       held.set(projectId, [...(held.get(projectId) ?? []), role])
     }
-    const readable = [...held].filter(([, roles]) => allows(highestRole(roles), 'read'))
-    return new Set(readable.map(([projectId]) => projectId))
+    const roles = new Map<string, ProjectRole>()
+    for (const [projectId, all] of held) {
+      const role = highestRole(all)
+      if (role !== undefined) roles.set(projectId, role)
+    }
+    return roles
   }
 
   /**

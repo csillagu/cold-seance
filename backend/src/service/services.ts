@@ -1,6 +1,7 @@
 import type { Database } from '../db/client.ts'
 import type { RepositoryReach } from '../github/repository-reach.ts'
 import { AccountService } from './accounts.ts'
+import { AgentReadService } from './agent-reads.ts'
 import { ApiTokenService } from './api-tokens.ts'
 import { AuditLogService } from './audit.ts'
 import { BaselineService } from './baselines.ts'
@@ -45,6 +46,8 @@ import { ViolationService } from './violations.ts'
  */
 export interface Services {
   accounts: AccountService
+  /** The reads an AI agent makes through the MCP server (SC-137, SC-138, SC-139). */
+  agentReads: AgentReadService
   apiTokens: ApiTokenService
   audit: AuditLogService
   /** The named snapshots of a project's planned dates (SC-009). */
@@ -163,8 +166,23 @@ export function createServices(db: Database, options: ServiceOptions = {}): Serv
     projectRepositories,
     options.today,
   )
+  const accounts = new AccountService(db, audit)
+  const savedViews = new SavedViewService(db, audit, projectRoles, tasks, viewFilter, taskRelations)
+  const taskLinks = new TaskLinkService(db, audit, projectRoles)
   return {
-    accounts: new AccountService(db, audit),
+    accounts,
+    agentReads: new AgentReadService(
+      db,
+      {
+        roles: projectRoles,
+        accounts,
+        tasks,
+        relations: taskRelations,
+        views: savedViews,
+        links: taskLinks,
+      },
+      options.today,
+    ),
     apiTokens: new ApiTokenService(db, audit),
     audit,
     baselines: new BaselineService(db, audit, projectRoles),
@@ -195,7 +213,7 @@ export function createServices(db: Database, options: ServiceOptions = {}): Serv
     receivingProjects,
     redFlags: new RedFlagService(db, projectRoles),
     repositories: new RepositoryService(db, audit, options.github),
-    savedViews: new SavedViewService(db, audit, projectRoles, tasks, viewFilter, taskRelations),
+    savedViews,
     seeding: new SeedingService(
       db,
       audit,
@@ -207,7 +225,7 @@ export function createServices(db: Database, options: ServiceOptions = {}): Serv
     sessions: new SessionService(db),
     tasks,
     taskCancellation: new TaskCancellationService(db, audit, projectRoles, changes),
-    taskLinks: new TaskLinkService(db, audit, projectRoles),
+    taskLinks,
     taskPeople: new TaskPeopleService(db, tasks),
     taskRelations,
     taskRepository: new TaskRepositoryService(
