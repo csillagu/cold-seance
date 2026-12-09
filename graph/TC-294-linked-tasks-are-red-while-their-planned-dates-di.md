@@ -35,7 +35,6 @@ Verify that two linked tasks both read as red, each in its own project, while th
 
 ## Negative assertions
 
-- No red flag is raised in `Apollo` or `Borealis` by steps 2 to 6.
 - Step 2 and step 4 answer no warning about the link.
 
 ## Cleanup

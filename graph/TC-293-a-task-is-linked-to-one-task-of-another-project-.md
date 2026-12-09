@@ -31,7 +31,7 @@ Verify that a task can be linked to one task of another project and to no second
 
 - Step 1 succeeds.
 - Step 2 answers that `B1` is linked to `A1` of `Apollo`.
-- Steps 3, 4, 5 and 6 are each refused, and no link is made by any of them.
+- Step 3 is refused because `B1` is linked already; step 4 because `A1` is linked already; step 5 because `M` is a milestone; step 6 because `A3` is of `A2`'s own project. No link is made by any of them.
 - Step 9 answers `B1` as it was before step 7: starting on 2027-03-01, finishing on 2027-03-05, not started.
 - Step 10 succeeds.
 - Step 11 answers that `A1` is linked to no task.
