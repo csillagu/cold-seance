@@ -15,7 +15,8 @@ import { accounts, auditChannel, projects, tasks } from './core.ts'
 
 /**
  * The kinds of change a proposal can hold (FR-205, SRC-247): every change that can be made to a
- * project's tasks in the live plan, and nothing else. Each holds only the inputs the change gives,
+ * project's tasks in the live plan, linking a task to a task of another project and removing that
+ * link included (SRC-303), and nothing else. Each holds only the inputs the change gives,
  * never a date the scheduler derives (FR-154, DD-020).
  */
 export const PROPOSAL_CHANGE_KINDS = [
@@ -27,6 +28,8 @@ export const PROPOSAL_CHANGE_KINDS = [
   'set-status',
   'cancel-task',
   'assign-repository',
+  'link-task',
+  'unlink-task',
 ] as const
 
 export const proposalChangeKind = pgEnum('proposal_change_kind', PROPOSAL_CHANGE_KINDS)
@@ -79,6 +82,8 @@ export type ProposedChange =
   | { kind: 'set-status'; task: TaskRef; status: ProposableStatus }
   | { kind: 'cancel-task'; task: TaskRef }
   | { kind: 'assign-repository'; task: TaskRef; repositoryId: string }
+  | { kind: 'link-task'; task: TaskRef; linkedTask: TaskRef }
+  | { kind: 'unlink-task'; task: TaskRef }
 
 /**
  * The proposals (SC-010): each a set of changes to the plan (FR-069), made by `created_by` through
