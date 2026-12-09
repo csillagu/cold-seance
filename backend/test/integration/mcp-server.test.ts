@@ -159,10 +159,19 @@ describe('the MCP server', () => {
       const client = await mcpAs(alice)
       expect((await client.toolNames()).sort()).toEqual([
         'create_proposal',
+        'find_task_by_issue',
         'list_projects',
+        'my_work',
         'read_notifications',
         'read_plan',
+        'read_task',
+        'search_projects',
+        'whoami',
       ])
+      // Every tool but the one that creates a proposal only reads.
+      for (const { name, readOnly } of await client.tools()) {
+        expect([name, readOnly]).toEqual([name, name !== 'create_proposal'])
+      }
     })
 
     it('lists the projects its caller can read, as the REST API does', async () => {
@@ -233,14 +242,19 @@ describe('the MCP server', () => {
     // Step 1: try to set T's planned start to 2027-03-02 directly, by any means the server
     // offers. Its only tool that changes anything creates a proposal; a tool by any other name
     // is refused, and no reading tool takes the change.
-    expect(await client.toolNames()).not.toEqual(
-      expect.arrayContaining([expect.stringMatching(/update|edit|set|move|task$/)]),
+    const offered = await client.tools()
+    expect(offered.filter((tool) => !tool.readOnly).map((tool) => tool.name)).toEqual([
+      'create_proposal',
+    ])
+    expect(offered.map((tool) => tool.name)).not.toEqual(
+      expect.arrayContaining([expect.stringMatching(/update|edit|set|move/)]),
     )
     for (const name of ['update_task', 'edit_task', 'set_planned_start', 'move_task']) {
       const answer = await client.call(name, { taskId: t.id, plannedStart: '2027-03-02' })
       expect(answer.isError).toBe(true)
     }
-    for (const name of ['read_plan', 'list_projects', 'read_notifications']) {
+    for (const { name, readOnly } of offered) {
+      if (!readOnly) continue
       await client.call(name, { projectId: apollo, taskId: t.id, plannedStart: '2027-03-02' })
     }
 
@@ -411,7 +425,7 @@ describe('the MCP server', () => {
 
     // Step 2: bob's notifications through the MCP server, with bob's token: the same ones.
     const read = await (await mcpAs(bob)).call('read_notifications')
-    expect(read).toEqual({ isError: false, json: inApp })
+    expect(read).toEqual({ isError: false, json: { notifications: inApp, people: {} } })
 
     // The read through the MCP server changes nothing in the plan.
     expect(await x.db.select().from(tasks)).toEqual(planBefore)

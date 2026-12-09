@@ -284,8 +284,10 @@ test('TC-123: notifications can be read through the MCP server', async ({
   const agent = await connectMcp(deployment.url, String(token.secret))
   const read = await agent.call('read_notifications')
   await agent.close()
-  expect(read).toEqual({ isError: false, json: inApp })
-  expect(read.json).toMatchObject([{ kind: 'proposal-waiting', detail: { proposalId: proposal } }])
+  expect(read).toEqual({ isError: false, json: { notifications: inApp, people: {} } })
+  expect(read.json).toMatchObject({
+    notifications: [{ kind: 'proposal-waiting', detail: { proposalId: proposal } }],
+  })
 
   // Negative: the read through the MCP server changes nothing in the plan.
   expect(await deployment.db.select().from(tasks)).toEqual(tasksBefore)

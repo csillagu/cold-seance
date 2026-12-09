@@ -1,4 +1,3 @@
-import fastJsonStringify from 'fast-json-stringify'
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
@@ -6,8 +5,8 @@ import {
   CallToolRequestSchema,
   type CallToolResult,
   ListToolsRequestSchema,
-  type Tool,
 } from '@modelcontextprotocol/sdk/types.js'
+import { TASK_STATUSES } from '../db/schema.ts'
 import { errorBody, NOT_VISIBLE, STATUS, withoutQueryParams } from '../api/errors.ts'
 import { notification } from '../api/notifications.ts'
 import { project } from '../api/projects.ts'
@@ -15,10 +14,13 @@ import { proposal } from '../api/proposals.ts'
 import { taskLink } from '../api/task-links.ts'
 import { relations } from '../api/task-relations.ts'
 import { task } from '../api/tasks.ts'
+import { ME } from '../service/agent-reads.ts'
 import type { Caller } from '../service/caller.ts'
 import { ServiceError } from '../service/errors.ts'
 import type { Services } from '../service/services.ts'
-import { isUuid } from '../service/system-admins.ts'
+import { agentTools } from './agent-tools.ts'
+import { withPeople } from './people.ts'
+import { serializer, type ToolArguments, type ToolDefinition, uuid } from './tool.ts'
 
 /** Where the MCP server is served (DD-049): one endpoint of the backend, beside the REST API. */
 export const MCP_PATH = '/mcp'
@@ -29,16 +31,15 @@ interface TokenOwners {
 }
 
 /** The service layer as the MCP server's tools call it (DD-039). */
-export type McpServices = Pick<Services, 'notifications' | 'projects' | 'proposals' | 'tasks'> & {
-  taskLinks: Pick<Services['taskLinks'], 'listLinks'>
-  taskRelations: Pick<Services['taskRelations'], 'getRelations'>
+export type McpServices = Pick<
+  Services,
+  'agentReads' | 'notifications' | 'projects' | 'proposals'
+> & {
   apiTokens: TokenOwners
 }
 
 /** How a request carries its API token: `Authorization: Bearer <token>`, as for the REST API. */
 const BEARER = /^Bearer\s+(\S+)\s*$/i
-
-const uuid = { type: 'string', format: 'uuid' } as const
 
 /** A project's plan as the `read_plan` tool answers it. */
 const plan = {
@@ -62,25 +63,7 @@ const write = {
   proposal: serializer(proposal),
 }
 
-/**
- * Writes a value as JSON by `schema`, as Fastify writes a response by its route's schema. The
- * schemas are declared `as const` for the routes; the copy given to the compiler is a plain one.
- */
-function serializer(schema: object): (value: unknown) => string {
-  const compiled: (value: unknown) => string = fastJsonStringify(JSON.parse(JSON.stringify(schema)))
-  return compiled
-}
-
-/** What each tool is given, read from its arguments. */
-interface ToolArguments {
-  projectId?: unknown
-  groups?: unknown
-}
-
-interface ToolDefinition {
-  tool: Tool
-  call(caller: Caller, args: ToolArguments): Promise<string>
-}
+const PEOPLE_NOTE = ' `people` gives the username of each person the answer names, by account id.'
 
 /**
  * The MCP server's tools (SC-027). They read the plan and the caller's notifications, and create
@@ -89,6 +72,7 @@ interface ToolDefinition {
  * roles and rules apply as through the UI and the REST API (FR-113, FR-115).
  */
 function tools(services: McpServices): readonly ToolDefinition[] {
+  const usernames = (ids: Iterable<string>) => services.agentReads.usernamesOf(ids)
   return [
     {
       tool: {
@@ -103,41 +87,75 @@ function tools(services: McpServices): readonly ToolDefinition[] {
       tool: {
         name: 'read_plan',
         description:
-          "Reads a project's plan: its tasks, as the REST API's `GET /api/projects/{projectId}/" +
-          "tasks` gives them, and each task's relations (parent, subtasks, blocked by), as " +
+          "Reads a plan: a project's (`projectId`), or a saved view's (`viewId`), opened as the " +
+          "REST API's `GET /api/saved-views/{viewId}/tasks` opens it, across every project it covers; " +
+          "give exactly one of the two. Answers its tasks, as the REST API's `GET /api/projects/" +
+          "{projectId}/tasks` gives them; each task's relations (parent, subtasks, blocked by), as " +
           '`GET /api/tasks/{taskId}/relations` gives them, in the same order as the tasks; and ' +
           'the links of its tasks to tasks of other projects you can read, as `GET /api/' +
-          'projects/{projectId}/task-links` gives them.',
+          'projects/{projectId}/task-links` gives them. The filters, which all apply together, ' +
+          'keep only the tasks that meet them, with their relations and links: `assignee` (' +
+          '`me` for you, or a username), `status` (one or more), `from` and `to` (a date range: ' +
+          'tasks whose planned dates overlap it, unscheduled tasks never), `unscheduled` (true ' +
+          'for only the tasks with no dates).' +
+          PEOPLE_NOTE,
         inputSchema: {
           type: 'object',
-          required: ['projectId'],
-          properties: { projectId: { ...uuid, description: 'The project, by id' } },
+          properties: {
+            projectId: { ...uuid, description: 'The project, by id' },
+            viewId: { ...uuid, description: 'A saved view, by id' },
+            assignee: {
+              type: 'string',
+              description: `Only the tasks assigned to this person: \`${ME}\` or a username`,
+            },
+            status: {
+              type: 'array',
+              minItems: 1,
+              items: { type: 'string', enum: [...TASK_STATUSES] },
+              description: 'Only the tasks in one of these statuses',
+            },
+            from: { type: 'string', format: 'date', description: 'The range starts on this day' },
+            to: { type: 'string', format: 'date', description: 'The range ends on this day' },
+            unscheduled: { type: 'boolean', description: 'Only the tasks with no dates' },
+          },
           additionalProperties: false,
         },
         annotations: { readOnlyHint: true },
       },
-      call: async (caller, args) => {
-        const projectId = idArgument(args.projectId)
-        const tasks = await services.tasks.listTasks(caller, projectId)
-        const taskRelations = []
-        for (const t of tasks) {
-          taskRelations.push(await services.taskRelations.getRelations(caller, t.id))
-        }
-        const links = await services.taskLinks.listLinks(caller, projectId)
-        return write.plan({ tasks, relations: taskRelations, links })
-      },
+      call: async (caller, args) =>
+        withPeople(
+          write.plan(
+            await services.agentReads.readPlan(caller, {
+              projectId: args['projectId'],
+              viewId: args['viewId'],
+              assignee: args['assignee'],
+              status: args['status'],
+              from: args['from'],
+              to: args['to'],
+              unscheduled: args['unscheduled'],
+            }),
+          ),
+          usernames,
+          'plan',
+        ),
     },
     {
       tool: {
         name: 'read_notifications',
         description:
           "Reads your in-app notifications, newest first, as the REST API's `GET " +
-          '/api/notifications` gives them. Reading them leaves them in place.',
+          '/api/notifications` gives them, under `notifications`. Reading them leaves them in ' +
+          'place.' +
+          PEOPLE_NOTE,
         inputSchema: { type: 'object', properties: {}, additionalProperties: false },
         annotations: { readOnlyHint: true },
       },
       call: async (caller) =>
-        write.notifications(await services.notifications.notificationsOf(caller)),
+        withPeople(
+          write.notifications(await services.notifications.notificationsOf(caller)),
+          usernames,
+          'notifications',
+        ),
     },
     {
       tool: {
@@ -155,7 +173,8 @@ function tools(services: McpServices): readonly ToolDefinition[] {
           'or `{ "newTask": <key> }` for one a create-task change of the same group creates. ' +
           "`fields` are those a task is created or changed with. Only a project's read-write " +
           'members and admins, of each project it changes, can create a proposal. Answers the ' +
-          "proposal, as the REST API's `POST /api/proposals` does.",
+          "proposal, as the REST API's `POST /api/proposals` does." +
+          PEOPLE_NOTE,
         inputSchema: {
           type: 'object',
           required: ['groups'],
@@ -170,17 +189,16 @@ function tools(services: McpServices): readonly ToolDefinition[] {
         },
       },
       call: async (caller, args) =>
-        write.proposal(await services.proposals.createProposal(caller, { groups: args.groups })),
+        withPeople(
+          write.proposal(
+            await services.proposals.createProposal(caller, { groups: args['groups'] }),
+          ),
+          usernames,
+          'proposal',
+        ),
     },
+    ...agentTools(services),
   ]
-}
-
-/** A tool's id argument, refused as the REST API refuses an id that is not one. */
-function idArgument(value: unknown): string {
-  if (typeof value !== 'string' || !isUuid(value)) {
-    throw new ServiceError('invalid', 'projectId must be an id')
-  }
-  return value
 }
 
 /**

@@ -284,3 +284,6 @@ All 114 SCs appear in exactly one block above, apart from B5.2, which names the 
 | SC-134 | implemented | #288 | https://github.com/csillagu/cold-seance/pull/293 |
 | SC-135 | implemented | #288 | https://github.com/csillagu/cold-seance/pull/293 |
 | SC-136 | implemented | #288 | https://github.com/csillagu/cold-seance/pull/293 |
+| SC-137 | implemented | #289 | https://github.com/csillagu/cold-seance/pull/294 |
+| SC-138 | implemented | #289 | https://github.com/csillagu/cold-seance/pull/294 |
+| SC-139 | implemented | #289 | https://github.com/csillagu/cold-seance/pull/294 |

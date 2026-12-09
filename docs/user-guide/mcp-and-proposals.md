@@ -53,12 +53,19 @@ A request without a working token is refused with `401`. A browser sign-in does 
 
 | Tool | Arguments | What it does |
 | --- | --- | --- |
+| `whoami` | none | Tells the agent who it is: the token's account (id, username, whether it is a system admin), and each project it can read, with its role there and whether it can create a proposal there (`canPropose`). |
 | `list_projects` | none | Lists the projects the token's account can read, by id and name. |
-| `read_plan` | `projectId` | Reads a project's tasks, with all their fields, each task's relations (parent, subtasks, blocked by), and its tasks' links to tasks of other projects you can read. |
-| `read_notifications` | none | Reads the account's notifications, newest first, without marking them. |
+| `search_projects` | `text` | Lists the projects the account can read whose name contains the text, ignoring case. |
+| `read_plan` | `projectId` or `viewId`; optional `assignee`, `status`, `from`, `to`, `unscheduled` | Reads a project's plan, or a saved view's across every project it covers: the tasks, with all their fields, each task's relations (parent, subtasks, blocked by), and the tasks' links to tasks of other projects you can read. The filters keep only the tasks that meet them all: `assignee` is `me` or a username, `status` one or more statuses, `from` and `to` a date range (tasks whose planned dates overlap it), `unscheduled: true` only the tasks with no dates. |
+| `read_task` | `taskId` | Reads one task with its parent, its subtasks, the tasks that block it, the tasks it blocks, and its GitHub issue. |
+| `find_task_by_issue` | `owner`, `repo`, `number` | Finds the task linked to a GitHub issue. It answers no task when there is none or the account cannot read its project. |
+| `my_work` | optional `username`, `days` | Lists a person's open tasks, the account's own or another person's, from the projects the account can read. They are grouped as `overdue`, `inProgress`, `startingSoon` (starting within `days` days, 7 by default) and `blocked` (naming the blockers). A task is in every group it fits; a task that fits none is left out. |
+| `read_notifications` | none | Reads the account's notifications, newest first, without marking them, under `notifications`. |
 | `create_proposal` | `groups` | Creates a proposal from groups of changes, for people to review. |
 
 The server offers nothing else. It cannot change the plan directly, nor approve, edit or reject a proposal. The answers have the same shape as the REST API's for the same thing, and a refusal comes back as a tool error whose text is the REST API's error, with the reason in plain words.
+
+Every answer that names people by account id (assignees, eligibility, a proposal's author, a notification's person) also carries `people`: the username of each of them, by account id.
 
 ## The proposal format
 

@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from 'fastify'
 import type { RouteGroupOptions } from './api.ts'
 import { callerOf } from './caller.ts'
 
-const account = {
+export const account = {
   type: 'object',
   required: ['id', 'username', 'systemAdmin'],
   properties: {
