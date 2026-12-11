@@ -118,7 +118,7 @@ async function openProposal(page: Page): Promise<void> {
     .click()
   await page
     .getByRole('table', { name: 'Proposals of Apollo' })
-    .getByRole('link', { name: /^Proposal of / })
+    .getByRole('link', { name: /^Proposal by / })
     .click()
   await expect(page.getByRole('heading', { name: 'Conflicts' })).toBeVisible()
 }

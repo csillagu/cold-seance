@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify'
 import type { ProposalPreview } from '../service/proposal-preview.ts'
+import type { FoundFlag } from '../service/red-flags.ts'
 import type { RouteGroupOptions } from './api.ts'
 import { callerOf } from './caller.ts'
 import { redFlag } from './red-flags.ts'
@@ -125,10 +126,11 @@ export function previewBody(result: ProposalPreview) {
     proposalId: result.proposalId,
     planVersion: result.planVersion,
     differences: result.differences,
-    newRedFlags: result.newRedFlags.map(({ kind, projectId, detail }) => ({
-      kind,
-      projectId,
-      ...detail,
-    })),
+    newRedFlags: redFlagsBody(result.newRedFlags),
   }
+}
+
+/** Red flags not yet raised, as the routes send them: each with its detail spread out. */
+export function redFlagsBody(flags: readonly FoundFlag[]) {
+  return flags.map(({ kind, projectId, detail }) => ({ kind, projectId, ...detail }))
 }

@@ -155,22 +155,30 @@ describe('the MCP server', () => {
       await expect(connectMcp(url, 'cst_never-created')).rejects.toThrow(/401/)
     })
 
-    it('offers tools that read the plan and notifications and create proposals, and no other', async () => {
+    it("offers tools that read, create, check and rename proposals, and set one's own task's status, and no other", async () => {
       const client = await mcpAs(alice)
       expect((await client.toolNames()).sort()).toEqual([
+        'check_proposal',
         'create_proposal',
         'find_task_by_issue',
         'list_projects',
+        'list_proposals',
+        'list_repositories',
         'my_work',
+        'read_calendars',
         'read_notifications',
         'read_plan',
+        'read_proposal',
         'read_task',
+        'rename_proposal',
         'search_projects',
+        'set_task_status',
         'whoami',
       ])
-      // Every tool but the one that creates a proposal only reads.
+      // Every tool but those that create or rename a proposal, or set a status, only reads.
+      const writing = ['create_proposal', 'rename_proposal', 'set_task_status']
       for (const { name, readOnly } of await client.tools()) {
-        expect([name, readOnly]).toEqual([name, name !== 'create_proposal'])
+        expect([name, readOnly]).toEqual([name, !writing.includes(name)])
       }
     })
 
@@ -240,23 +248,37 @@ describe('the MCP server', () => {
     const auditBefore = await x.db.select().from(auditLog)
 
     // Step 1: try to set T's planned start to 2027-03-02 directly, by any means the server
-    // offers. Its only tool that changes anything creates a proposal; a tool by any other name
-    // is refused, and no reading tool takes the change.
+    // offers. Its tools that change anything create a proposal, rename one, and set the status
+    // of the caller's own task (FR-235); a tool by any other name is refused, and no tool takes
+    // the change.
     const offered = await client.tools()
     expect(offered.filter((tool) => !tool.readOnly).map((tool) => tool.name)).toEqual([
       'create_proposal',
+      'set_task_status',
+      'rename_proposal',
     ])
     expect(offered.map((tool) => tool.name)).not.toEqual(
-      expect.arrayContaining([expect.stringMatching(/update|edit|set|move/)]),
+      expect.arrayContaining([expect.stringMatching(/update|edit|move|start|date/)]),
     )
     for (const name of ['update_task', 'edit_task', 'set_planned_start', 'move_task']) {
       const answer = await client.call(name, { taskId: t.id, plannedStart: '2027-03-02' })
       expect(answer.isError).toBe(true)
     }
+    const refusedByWriters = []
     for (const { name, readOnly } of offered) {
-      if (!readOnly) continue
-      await client.call(name, { projectId: apollo, taskId: t.id, plannedStart: '2027-03-02' })
+      if (name === 'create_proposal') continue
+      const answer = await client.call(name, {
+        projectId: apollo,
+        taskId: t.id,
+        plannedStart: '2027-03-02',
+      })
+      if (!readOnly) refusedByWriters.push([name, answer.isError])
     }
+    // The tools that write refuse the change, which is none of theirs.
+    expect(refusedByWriters).toEqual([
+      ['set_task_status', true],
+      ['rename_proposal', true],
+    ])
 
     // Step 2: T still starts on 2027-03-01.
     expect(await startOf(t.id)).toBe('2027-03-01')

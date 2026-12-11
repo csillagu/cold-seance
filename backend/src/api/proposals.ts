@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { CHANNELS, PROPOSAL_CHANGE_KINDS } from '../db/schema.ts'
-import type { ProposalInput } from '../service/proposals.ts'
+import { PROPOSAL_TITLE_MAX_LENGTH, type ProposalInput } from '../service/proposals.ts'
 import type { RouteGroupOptions } from './api.ts'
 import { callerOf } from './caller.ts'
 
@@ -53,6 +53,7 @@ export const proposal = {
     'id',
     'createdBy',
     'channel',
+    'title',
     'createdAt',
     'lastEditedAt',
     'status',
@@ -70,6 +71,10 @@ export const proposal = {
       type: 'string',
       enum: [...CHANNELS],
       description: 'The channel it was created through: `rest-api` or `mcp`',
+    },
+    title: {
+      type: ['string', 'null'],
+      description: 'Its title, given when it was created or renamed; null for none',
     },
     createdAt: { type: 'string', format: 'date-time' },
     lastEditedAt: {
@@ -175,7 +180,7 @@ export const proposalRoutes: FastifyPluginAsync<RouteGroupOptions> = async (
           'or `{ "newTask": <key> }` for one a create-task change of the same group creates. ' +
           "`fields` are those a task is created or changed with. Only the project's read-write " +
           'members and admins, of each project it changes, can create a proposal, and only ' +
-          'with an access token, not from the UI.',
+          'with an access token, not from the UI. `title` optionally names it.',
         // No types inside, so that Fastify does not coerce a value: the proposal store alone
         // decides what a change is, the same for every channel (DD-039).
         body: {
@@ -184,6 +189,9 @@ export const proposalRoutes: FastifyPluginAsync<RouteGroupOptions> = async (
           properties: {
             groups: {
               description: 'The groups of changes: `[{ "changes": [<change>, ...] }, ...]`',
+            },
+            title: {
+              description: `Its title, at most ${PROPOSAL_TITLE_MAX_LENGTH} characters; none if left out or null`,
             },
           },
           additionalProperties: false,

@@ -22,6 +22,7 @@ const PROPOSAL: Proposal = {
   id: P1,
   createdBy: ERIN,
   channel: 'rest-api',
+  title: null,
   createdAt: AT,
   lastEditedAt: AT,
   status: 'waiting',

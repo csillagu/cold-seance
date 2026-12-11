@@ -31,6 +31,30 @@ export type PreviewedTask = Task & {
   blockedBy: string[]
 }
 
+/**
+ * The refusal of a change of a proposal that cannot be made on the plan as it is now: a conflict,
+ * naming the change, by its group and its place in the group, and why, by the rules of the change
+ * made directly.
+ */
+export class ChangeRefused extends ServiceError {
+  /** The change's group and its place in it, each counted from 0. */
+  readonly group: number
+  readonly change: number
+  /** Why the change cannot be made, as the change made directly is refused. */
+  readonly reason: string
+
+  constructor(group: number, change: number, reason: string) {
+    super(
+      'conflict',
+      `Change ${change + 1} of group ${group + 1} of the proposal cannot be made on the plan as ` +
+        `it is now: ${reason}`,
+    )
+    this.group = group
+    this.change = change
+    this.reason = reason
+  }
+}
+
 /** What making a proposal's changes needs: the modules that make each change directly. */
 export interface ApplicationContext {
   /**
@@ -124,11 +148,7 @@ export async function applyChanges(
         await apply(change)
       } catch (error) {
         if (!(error instanceof ServiceError)) throw error
-        throw new ServiceError(
-          'conflict',
-          `Change ${c + 1} of group ${g + 1} of the proposal cannot be made on the plan as ` +
-            `it is now: ${error.message}`,
-        )
+        throw new ChangeRefused(g, c, error.message)
       }
     }
   }

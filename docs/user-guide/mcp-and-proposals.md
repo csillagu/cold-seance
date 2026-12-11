@@ -20,7 +20,7 @@ An AI assistant can read the plan and propose changes to it, but it never change
 
 The MCP server is part of the tool, at `<the tool's address>/mcp`. It uses the MCP *Streamable HTTP* transport and authenticates with a personal access token.
 
-1. **Choose whose token it is.** The AI acts with that account's roles. To create proposals in a project, the account needs the **read-write** or **admin** role there. Many teams create a dedicated account for the assistant, with read-write access to the projects it plans in. Approved changes are always recorded under the person who approved them.
+1. **Choose whose token it is.** The AI acts with that account's roles. To create proposals in a project, the account needs the **read-write** or **admin** role there. To set the status of its own tasks, the **contributor** role is enough. Many teams create a dedicated account for the assistant, with read-write access to the projects it plans in. Approved changes are always recorded under the person who approved them.
 2. **Create a token** for that account under **Your account → API tokens**, ideally with an expiry date. Copy it: it is shown only once.
 3. **Add the server to your MCP client**, with the token as a bearer token in the `Authorization` header.
 
@@ -61,9 +61,16 @@ A request without a working token is refused with `401`. A browser sign-in does 
 | `find_task_by_issue` | `owner`, `repo`, `number` | Finds the task linked to a GitHub issue. It answers no task when there is none or the account cannot read its project. |
 | `my_work` | optional `username`, `days` | Lists a person's open tasks, the account's own or another person's, from the projects the account can read. They are grouped as `overdue`, `inProgress`, `startingSoon` (starting within `days` days, 7 by default) and `blocked` (naming the blockers). A task is in every group it fits; a task that fits none is left out. |
 | `read_notifications` | none | Reads the account's notifications, newest first, without marking them, under `notifications`. |
-| `create_proposal` | `groups` | Creates a proposal from groups of changes, for people to review. |
+| `read_calendars` | optional `projectId`, `usernames`, `from`, `to` | Reads the calendars that decide which dates a task can be on: the weekend days and company holidays, and each person's own days off and absences. It reads them for everyone with a role in the project, for the people named, or for the account itself when neither is given. `from` and `to` keep only the dates in that range. Anyone who can read a project a person can read may read their calendar. |
+| `list_repositories` | `projectId` | Lists the repositories the project pulls issues from, by id, owner and name: the `repositoryId` an `assign-repository` change names. |
+| `check_proposal` | `groups`, optional `title` | Checks a proposal without creating it, and stores nothing. It is refused as creating it would be. Otherwise it answers each group that would be refused (`refusedGroups`, with the change and why), and the preview and new red flags of the other groups. Each group is tried on its own first; a group that would be refused only together with the groups before it is marked `together`. |
+| `create_proposal` | `groups`, optional `title` | Creates a proposal from groups of changes, for people to review. Its input schema gives the exact shape of every kind of change. |
+| `list_proposals` | optional `projectId`, `status` | Lists the proposals the account created, or, with `projectId`, those that change that project, oldest first. `status` keeps only `waiting`, `approved`, `rejected` or `expired` ones. |
+| `read_proposal` | `proposalId` | Reads a proposal with its status, the approvals of its parts, its live preview (while it waits for review) and its conflicts. If the preview cannot be made on the plan as it is now, `previewRefusal` says why. |
+| `rename_proposal` | `proposalId`, `title` | Renames a proposal waiting for review, or removes its title with `null`. Only the read-write members and admins of every project it changes can. A rename is an edit: it restarts the proposal's 24 hours, and each project approves it again. |
+| `set_task_status` | `taskId`, `status` | Sets the status of a task assigned to the account to `in-progress`, `on-hold` or `done`, directly, without a proposal. The account must be a contributor, read-write member or admin of its project. It cannot cancel a task, reopen a done one or touch someone else's task: propose those. |
 
-The server offers nothing else. It cannot change the plan directly, nor approve, edit or reject a proposal. The answers have the same shape as the REST API's for the same thing, and a refusal comes back as a tool error whose text is the REST API's error, with the reason in plain words.
+The server offers nothing else. Apart from the status of the account's own tasks, it changes the plan only through proposals, and it cannot approve, reject or edit the changes of a proposal. The answers have the same shape as the REST API's for the same thing, and a refusal comes back as a tool error whose text is the REST API's error, with the reason in plain words.
 
 Every answer that names people by account id (assignees, eligibility, a proposal's author, a notification's person) also carries `people`: the username of each of them, by account id.
 
@@ -98,6 +105,8 @@ A proposal is a list of **groups**, and each group is a list of **changes**. A g
 }
 ```
 
+A proposal may also have a `title`, of up to 200 characters, which names it for its reviewers. Without one, it is named by who created it and the projects it changes. Whoever may edit the proposal can rename it later.
+
 The kinds of change:
 
 | `kind` | Other keys | Does |
@@ -127,6 +136,7 @@ The proposal's page shows:
 
 - **The preview:** each task the proposal would change, before and after, including tasks that the scheduler would move as a result, and every red flag it would newly raise. It is worked out afresh each time you open the page.
 - **Conflicts:** changes to a task input that someone else has edited since the proposal was made. Resolve a conflict by editing its group, or drop the group.
+- **Its name**: its title, or who created it and its projects, with **Rename** while it waits for review. Renaming is an edit: each project approves it again.
 - **The groups of changes**, each with **edit** and **drop**. Editing a group lets you type its values anew or leave a change out. Nothing reaches the plan until approval.
 - **Approve** and **reject.**
 
@@ -147,5 +157,7 @@ The proposal's page shows:
 **Tips for working with an AI assistant:**
 
 - Ask it to call `read_plan` first, and to group changes that belong together, so that you can keep or drop them as a unit.
+- Ask it to read the people's calendars with `read_calendars`, and to run `check_proposal` before `create_proposal`, so that what it proposes is not refused. Ask it to give the proposal a title.
+- It can follow its proposals with `list_proposals` and `read_proposal`.
 - Ask for durations, dependencies and fixed dates rather than exact dates for every task. The scheduler works out the rest, and the proposal stays valid as the plan moves.
 - After approving, ask it to read the plan again before its next proposal.

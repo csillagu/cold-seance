@@ -112,7 +112,7 @@ async function openProposal(page: Page, project: string): Promise<Locator> {
     .click()
   await page
     .getByRole('table', { name: `Proposals of ${project}` })
-    .getByRole('link', { name: /^Proposal of / })
+    .getByRole('link', { name: /^Proposal by / })
     .click()
   const table = page.getByRole('table', { name: 'What would change' })
   await expect(table).toBeVisible()

@@ -14,6 +14,7 @@ import {
   proposalStatus,
   projectsOf,
   validGroups,
+  validTitle,
 } from './proposals.ts'
 import { isUuid } from './system-admins.ts'
 
@@ -33,8 +34,9 @@ const noGroup = () => new ServiceError('not-found', 'The proposal has no such gr
 /**
  * The edit and reject actions on a proposal (SC-045, DD-039). Someone with the read-write or admin
  * role edits a proposal one group of changes as a whole (FR-074, DD-023): they replace the
- * group's changes, or drop the group; a single change is never edited or dropped on its own. Or
- * they reject the whole proposal (FR-075), after which nothing in it can reach the plan.
+ * group's changes, or drop the group; a single change is never edited or dropped on its own. They
+ * may also rename it, which is an edit too (FR-234, SC-143). Or they reject the whole proposal
+ * (FR-075), after which nothing in it can reach the plan.
  *
  * Each needs the read-write or admin role in every project the edited group changes, before and
  * after the edit, or, to reject, in every project the proposal changes; and a role in every
@@ -148,6 +150,33 @@ export class ProposalEditService {
           subject: { type: 'proposal', id: proposalId },
           projectId,
           details: { group: group.id },
+        })
+      }
+    })
+    return this.#proposals.getProposal(caller, proposalId)
+  }
+
+  /**
+   * Gives the proposal the title `title`, or removes its title for `null` (FR-234, SRC-311),
+   * checked as a new proposal's is (`validTitle`). A rename is an edit: it restarts the
+   * proposal's 24 hours, and the parts approved before it must be approved again. Refused as not
+   * found, as a conflict if the proposal was approved, is rejected or has expired, and as
+   * forbidden without the read-write or admin role in every project it changes, as `rejectProposal`
+   * is. It changes nothing in the plan, whichever channel it comes through.
+   */
+  async renameProposal(caller: Caller, proposalId: string, title: unknown): Promise<Proposal> {
+    const valid = validTitle(title)
+    await this.#db.transaction(async (tx) => {
+      const projectIds = await this.#open(tx, caller, proposalId)
+      await this.#requireEditor(tx, caller, projectIds)
+      await tx.update(proposals).set({ title: valid }).where(eq(proposals.id, proposalId))
+      await this.#touch(tx, proposalId)
+      for (const projectId of projectIds) {
+        await this.#audit.record(tx, caller, {
+          action: 'proposal.renamed',
+          subject: { type: 'proposal', id: proposalId },
+          projectId,
+          details: { title: valid },
         })
       }
     })

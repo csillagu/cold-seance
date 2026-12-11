@@ -91,7 +91,8 @@ export type ProposedChange =
  * last edited, which its expiry is counted from (DD-024, SC-046). `rejected_at` and `rejected_by`
  * are when and by whom it was rejected (FR-075, SC-045), both or neither. `applied_at` is when its
  * changes were applied, once every project's part of it was approved (FR-077, FR-132, SC-048); a
- * proposal is not both rejected and applied.
+ * proposal is not both rejected and applied. `title` is the title it may be given when it is
+ * created, and changed by a rename (SRC-294, FR-233, FR-234); none when null.
  */
 export const proposals = pgTable(
   'proposals',
@@ -101,6 +102,7 @@ export const proposals = pgTable(
       .notNull()
       .references(() => accounts.id),
     channel: auditChannel('channel').notNull(),
+    title: text('title'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     lastEditedAt: timestamp('last_edited_at', { withTimezone: true }).notNull().defaultNow(),
     rejectedAt: timestamp('rejected_at', { withTimezone: true }),

@@ -88,6 +88,8 @@ export interface Proposal {
   createdBy: string
   /** The channel it was created through: the REST API or the MCP server (FR-204). */
   channel: Channel
+  /** Its title, if it was given one when it was created or renamed (FR-233, FR-234). */
+  title: string | null
   createdAt: Date
   /** When it was created or last edited, which its expiry is counted from (DD-024). */
   lastEditedAt: Date
@@ -109,9 +111,31 @@ export interface Proposal {
   groups: ProposalGroup[]
 }
 
-/** A proposal as a channel hands it over: its groups of changes, each value still unchecked. */
+/**
+ * A proposal as a channel hands it over: its groups of changes and, if it is given one, its title
+ * (FR-233), each value still unchecked.
+ */
 export interface ProposalInput {
   readonly groups?: unknown
+  readonly title?: unknown
+}
+
+/** The longest title a proposal can be given, in characters, as long as a project's name. */
+export const PROPOSAL_TITLE_MAX_LENGTH = 200
+
+/**
+ * A proposal's title as `value` gives it (FR-233): text that is not blank, of at most
+ * `PROPOSAL_TITLE_MAX_LENGTH` characters, kept as it was given; or none, for `null` or nothing.
+ */
+export function validTitle(value: unknown): string | null {
+  if (value === undefined || value === null) return null
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw invalid("A proposal's title must be text that is not blank, or null for none")
+  }
+  if (characters(value) > PROPOSAL_TITLE_MAX_LENGTH) {
+    throw invalid(`A proposal's title can have at most ${PROPOSAL_TITLE_MAX_LENGTH} characters`)
+  }
+  return value
 }
 
 /** The channels a proposal can be created through (FR-204, SRC-246). */
@@ -180,31 +204,14 @@ export class ProposalService {
   }
 
   /**
-   * Creates a proposal of the given groups of changes. Refused as forbidden through the UI
-   * (FR-204); as invalid if it has no group, a group has no change, or a change is not one a
-   * proposal can hold (`validGroups`); as not found if it names a task that does not exist; as not
-   * visible if a project it names is not visible to the caller (FR-017); and as forbidden if the
-   * caller's role in a project it changes is not read-write or admin (FR-203). Nothing of a
-   * refused proposal is stored.
+   * Creates a proposal of the given groups of changes, with its title if it is given one
+   * (FR-233). Refused as `validateProposal` refuses it. Nothing of a refused proposal is stored.
    */
   async createProposal(caller: Caller, proposal: ProposalInput): Promise<Proposal> {
-    if (!PROPOSING_CHANNELS.has(caller.channel)) {
-      throw new ServiceError('forbidden', CHANNEL_REFUSAL)
-    }
-    const groups = validGroups(proposal.groups)
     return this.#db.transaction(async (tx) => {
-      const located = await locate(tx, groups)
+      const { title, located, changed } = await this.validateProposal(tx, caller, proposal)
       const all = located.flat()
-      const changed = [...new Set(all.map((change) => change.projectId))].sort()
-      for (const projectId of changed) {
-        const role = await this.#roles.roleOf(caller.accountId, projectId, tx)
-        if (role === undefined) throw notVisible()
-        if (!allows(role, 'edit-plan')) throw new ServiceError('forbidden', ROLE_REFUSAL)
-      }
-      for (const projectId of new Set(all.flatMap((change) => change.reads))) {
-        await this.#roles.permissions.require(caller, projectId, 'read', tx)
-      }
-      const id = await this.#store(tx, caller, changed, located)
+      const id = await this.#store(tx, caller, title, changed, located)
       // A new proposal waits for review: its reviewers are told (FR-085).
       await notifyProposalWaiting(tx, id, changed)
       for (const projectId of changed) {
@@ -220,6 +227,40 @@ export class ProposalService {
       }
       return this.#read(tx, id)
     })
+  }
+
+  /**
+   * The checks of creating a proposal, made in the transaction `tx`, storing nothing: refused as
+   * forbidden through the UI (FR-204); as invalid if its title is not one (`validTitle`), it has
+   * no group, a group has no change, or a change is not one a proposal can hold (`validGroups`);
+   * as not found if it names a task that does not exist; as not visible if a project it names is
+   * not visible to the caller (FR-017); and as forbidden if the caller's role in a project it
+   * changes is not read-write or admin (FR-203). Answers its title, its changes, each with the
+   * project it changes, and the projects it changes, in the order of their ids. Checking a
+   * proposal before it is created (FR-231) makes the same checks.
+   */
+  async validateProposal(
+    tx: Transaction,
+    caller: Caller,
+    proposal: ProposalInput,
+  ): Promise<{ title: string | null; located: LocatedChange[][]; changed: string[] }> {
+    if (!PROPOSING_CHANNELS.has(caller.channel)) {
+      throw new ServiceError('forbidden', CHANNEL_REFUSAL)
+    }
+    const title = validTitle(proposal.title)
+    const groups = validGroups(proposal.groups)
+    const located = await locate(tx, groups)
+    const all = located.flat()
+    const changed = [...new Set(all.map((change) => change.projectId))].sort()
+    for (const projectId of changed) {
+      const role = await this.#roles.roleOf(caller.accountId, projectId, tx)
+      if (role === undefined) throw notVisible()
+      if (!allows(role, 'edit-plan')) throw new ServiceError('forbidden', ROLE_REFUSAL)
+    }
+    for (const projectId of new Set(all.flatMap((change) => change.reads))) {
+      await this.#roles.permissions.require(caller, projectId, 'read', tx)
+    }
+    return { title, located, changed }
   }
 
   /**
@@ -253,7 +294,31 @@ export class ProposalService {
       .innerJoin(proposalProjects, eq(proposalProjects.proposalId, proposals.id))
       .where(eq(proposalProjects.projectId, projectId))
       .orderBy(asc(proposals.createdAt), asc(proposals.id))
-    const ids = rows.map((row) => row.id)
+    return this.#readable(
+      caller,
+      rows.map((row) => row.id),
+    )
+  }
+
+  /**
+   * The proposals the caller created, oldest first, that the caller may still read: those that
+   * change only projects in which the caller holds a role (FR-106, FR-230).
+   */
+  async listOwnProposals(caller: Caller): Promise<Proposal[]> {
+    if (!isUuid(caller.accountId)) return []
+    const rows = await this.#db
+      .select({ id: proposals.id })
+      .from(proposals)
+      .where(eq(proposals.createdBy, caller.accountId))
+      .orderBy(asc(proposals.createdAt), asc(proposals.id))
+    return this.#readable(
+      caller,
+      rows.map((row) => row.id),
+    )
+  }
+
+  /** The proposals of `ids` the caller may read, in the order given, each read whole. */
+  async #readable(caller: Caller, ids: string[]): Promise<Proposal[]> {
     const readable = await this.#roles.readableProjects(caller.accountId)
     const changed = await projectsOf(this.#db, ids)
     const shown = ids.filter((id) =>
@@ -267,6 +332,7 @@ export class ProposalService {
   async #store(
     tx: Transaction,
     caller: Caller,
+    title: string | null,
     changed: string[],
     located: LocatedChange[][],
   ): Promise<string> {
@@ -276,6 +342,7 @@ export class ProposalService {
       .values({
         createdBy: caller.accountId,
         channel: caller.channel,
+        title,
         createdAt: now,
         lastEditedAt: now,
       })
@@ -301,6 +368,7 @@ export class ProposalService {
         id: proposals.id,
         createdBy: proposals.createdBy,
         channel: proposals.channel,
+        title: proposals.title,
         createdAt: proposals.createdAt,
         lastEditedAt: proposals.lastEditedAt,
         rejectedAt: proposals.rejectedAt,

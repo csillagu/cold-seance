@@ -18,6 +18,8 @@ export interface McpClient {
   toolNames(): Promise<string[]>
   /** The tools the server offers, by name, each with whether it says it only reads. */
   tools(): Promise<{ name: string; readOnly: boolean }[]>
+  /** The input schema of each tool the server offers, by the tool's name. */
+  inputSchemas(): Promise<Map<string, object>>
   call<T = unknown>(name: string, args?: Record<string, unknown>): Promise<ToolAnswer<T>>
   close(): Promise<void>
 }
@@ -42,6 +44,9 @@ export async function connectMcp(baseUrl: string, secret: string): Promise<McpCl
         name: tool.name,
         readOnly: tool.annotations?.readOnlyHint === true,
       }))
+    },
+    async inputSchemas() {
+      return new Map((await client.listTools()).tools.map((tool) => [tool.name, tool.inputSchema]))
     },
     async call<T>(name: string, args: Record<string, unknown> = {}): Promise<ToolAnswer<T>> {
       const result = await client.callTool({ name, arguments: args })

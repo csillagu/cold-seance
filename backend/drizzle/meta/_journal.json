@@ -253,6 +253,13 @@
       "when": 1796836473441,
       "tag": "0035_rainy_genesis",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796997250663,
+      "tag": "0036_nappy_kulan_gath",
+      "breakpoints": true
     }
   ]
 }

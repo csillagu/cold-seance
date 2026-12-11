@@ -22,7 +22,7 @@ const andOr = (operand: Record<string, unknown>) =>
  * An eligibility expression as the routes send it (FR-028, DD-038): a person, or an AND or OR of
  * people and of ANDs and ORs of people, at most two levels deep.
  */
-const eligibility = {
+export const eligibility = {
   description:
     'Who can do the task: a person, or `{ "all": [...] }` (AND) or `{ "any": [...] }` (OR) of ' +
     'people and, one level down, of ANDs and ORs of people. For example `A AND (B OR C)` is ' +
@@ -153,7 +153,7 @@ export const task = {
  * The fields a task is created with or changed by. The types only shape the request; the task
  * service decides what values are valid (DD-039).
  */
-const fieldProperties = {
+export const fieldProperties = {
   title: { type: 'string' },
   description: { type: 'string' },
   plannedStart: nullable('string', {

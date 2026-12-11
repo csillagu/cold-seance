@@ -20,6 +20,9 @@ import { ServiceError } from '../service/errors.ts'
 import type { Services } from '../service/services.ts'
 import { agentTools } from './agent-tools.ts'
 import { withPeople } from './people.ts'
+import { planningTools } from './planning-tools.ts'
+import { proposalInputSchema } from './proposal-schema.ts'
+import { proposalTools } from './proposal-tools.ts'
 import { serializer, type ToolArguments, type ToolDefinition, uuid } from './tool.ts'
 
 /** Where the MCP server is served (DD-049): one endpoint of the backend, beside the REST API. */
@@ -33,7 +36,17 @@ interface TokenOwners {
 /** The service layer as the MCP server's tools call it (DD-039). */
 export type McpServices = Pick<
   Services,
-  'agentReads' | 'notifications' | 'projects' | 'proposals'
+  | 'agentCalendars'
+  | 'agentReads'
+  | 'notifications'
+  | 'projectRepositories'
+  | 'projects'
+  | 'proposalCheck'
+  | 'proposalConflicts'
+  | 'proposalEdits'
+  | 'proposalPreview'
+  | 'proposals'
+  | 'taskStatus'
 > & {
   apiTokens: TokenOwners
 }
@@ -67,8 +80,9 @@ const PEOPLE_NOTE = ' `people` gives the username of each person the answer name
 
 /**
  * The MCP server's tools (SC-027). They read the plan and the caller's notifications, and create
- * proposals; no tool changes the plan in any other way, nor approves, edits or rejects a proposal
- * (FR-068). Each calls the one service layer as the caller, through the MCP channel, so the same
+ * proposals; the one tool that changes the plan otherwise sets the status of a task assigned to
+ * the caller, as a contributor may (FR-068, FR-235). No tool approves, edits the changes of or
+ * rejects a proposal; one renames it, which changes nothing in the plan (FR-234). Each calls the one service layer as the caller, through the MCP channel, so the same
  * roles and rules apply as through the UI and the REST API (FR-113, FR-115).
  */
 function tools(services: McpServices): readonly ToolDefinition[] {
@@ -171,33 +185,29 @@ function tools(services: McpServices): readonly ToolDefinition[] {
           '`assign-repository`: `task`, `repositoryId`; `link-task`: `task`, `linkedTask` (a ' +
           'task of another project); `unlink-task`: `task`. A task is named `{ "taskId": <id> }`, ' +
           'or `{ "newTask": <key> }` for one a create-task change of the same group creates. ' +
-          "`fields` are those a task is created or changed with. Only a project's read-write " +
-          'members and admins, of each project it changes, can create a proposal. Answers the ' +
-          "proposal, as the REST API's `POST /api/proposals` does." +
+          '`fields` are those a task is created or changed with. The input schema gives each ' +
+          "kind's exact shape. `title` optionally names the proposal. Only a project's " +
+          'read-write members and admins, of each project it changes, can create a proposal. ' +
+          '`check_proposal` tells beforehand what would be refused. Answers the proposal, as ' +
+          "the REST API's `POST /api/proposals` does." +
           PEOPLE_NOTE,
-        inputSchema: {
-          type: 'object',
-          required: ['groups'],
-          properties: {
-            groups: {
-              type: 'array',
-              description: 'The groups of changes: `[{ "changes": [<change>, ...] }, ...]`',
-              items: { type: 'object' },
-            },
-          },
-          additionalProperties: false,
-        },
+        inputSchema: proposalInputSchema,
       },
       call: async (caller, args) =>
         withPeople(
           write.proposal(
-            await services.proposals.createProposal(caller, { groups: args['groups'] }),
+            await services.proposals.createProposal(caller, {
+              groups: args['groups'],
+              title: args['title'],
+            }),
           ),
           usernames,
           'proposal',
         ),
     },
     ...agentTools(services),
+    ...planningTools(services),
+    ...proposalTools(services),
   ]
 }
 
@@ -241,8 +251,10 @@ function serverFor(
     {
       capabilities: { tools: {} },
       instructions:
-        "Reads the tool's plan and your notifications, and creates proposals for people to " +
-        'review. It makes no other change to the plan.',
+        "Reads the tool's plan, calendars and your notifications, and creates proposals for " +
+        'people to review; check a proposal with `check_proposal` before creating it, and ' +
+        'follow it with `list_proposals` and `read_proposal`. The only other change it makes to ' +
+        'the plan is the status of a task assigned to you (`set_task_status`).',
     },
   )
   server.setRequestHandler(ListToolsRequestSchema, () => ({

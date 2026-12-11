@@ -118,3 +118,16 @@
   margin: 8px 0;
   color: var(--red-text);
 }
+
+/* The proposal's name and its rename form (SC-143). */
+.proposal-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1rem;
+}
+
+.proposal-title__form {
+  flex-basis: 100%;
+  max-width: 32rem;
+}

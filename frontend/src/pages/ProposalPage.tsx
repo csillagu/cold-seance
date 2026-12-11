@@ -9,6 +9,7 @@ import {
 } from '../proposals/preview-model.ts'
 import { ConflictPanel } from '../proposals/ConflictPanel.tsx'
 import { ProposalEditor } from '../proposals/ProposalEditor.tsx'
+import { ProposalTitle } from '../proposals/ProposalTitle.tsx'
 import { ReviewControls } from '../proposals/ReviewControls.tsx'
 import { type ApiApproval, partsOf, type PlanTask, planChanges } from '../proposals/review.ts'
 import {
@@ -17,6 +18,7 @@ import {
   type ApiProposal,
   formatWhen,
   PROPOSAL_STATUS_WORDS,
+  proposalName,
 } from '../proposals/proposal.ts'
 import { useSignInRedirect } from '../sign-in-redirect.ts'
 import '../proposals/proposals.css'
@@ -77,6 +79,7 @@ export function ProposalPage() {
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [reviewError, setReviewError] = useState<string | null>(null)
+  const [renameError, setRenameError] = useState<string | null>(null)
   /** The plan as the reviewer saw it, while they must confirm again after it changed. */
   const [seenPlan, setSeenPlan] = useState<PlanTask[] | null>(null)
 
@@ -265,6 +268,22 @@ export function ProposalPage() {
       // Seen against the plan of the first preview, if the reviewer is asked again in a row.
       return answer.outcome === 'confirm-again' ? (seenPlan ?? plan) : null
     })
+  const rename = (title: string | null) => {
+    setBusy(true)
+    setRenameError(null)
+    api(`${base}/title`, { method: 'PUT', body: { title } })
+      .then(() => {
+        setSeenPlan(null)
+        setVersion((v) => v + 1)
+      })
+      .catch((error: unknown) => {
+        if (toSignIn(error)) return
+        setRenameError(
+          error instanceof ApiError ? error.message : 'The proposal could not be renamed.',
+        )
+      })
+      .finally(() => setBusy(false))
+  }
   const reject = () =>
     review(async () => {
       await api(`${base}/rejection`, { method: 'POST', body: {} })
@@ -272,7 +291,18 @@ export function ProposalPage() {
     })
   return (
     <section className="proposal">
-      <h1 className="page__title">Proposal</h1>
+      <ProposalTitle
+        name={proposalName(
+          proposal,
+          creator,
+          projects.map((project) => project.name),
+        )}
+        title={proposal.title}
+        canAct={canAct}
+        busy={busy}
+        error={renameError}
+        onRename={rename}
+      />
       <p className="proposal__meta">
         <span>By {creator}</span>
         <span>Created {formatWhen(proposal.createdAt)}</span>

@@ -14,7 +14,7 @@ const person = {
 
 const nullablePerson = { ...person, type: ['object', 'null'] } as const
 
-const repository = {
+export const repository = {
   type: 'object',
   required: ['id', 'githubId', 'owner', 'name'],
   properties: {

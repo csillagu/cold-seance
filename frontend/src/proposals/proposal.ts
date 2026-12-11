@@ -3,6 +3,8 @@ export interface ApiProposal {
   id: string
   createdBy: string
   channel: 'ui' | 'rest-api' | 'mcp'
+  /** Its title, given when it was created or renamed; null for none (SRC-294). */
+  title: string | null
   createdAt: string
   lastEditedAt: string
   status: ProposalStatus
@@ -72,6 +74,27 @@ export const PROPOSAL_STATUS_WORDS: Record<ProposalStatus, string> = {
   approved: 'Approved',
   rejected: 'Rejected',
   expired: 'Expired',
+}
+
+/** The longest title a proposal can be given, as the REST API takes it. */
+export const PROPOSAL_TITLE_MAX_LENGTH = 200
+
+/** Names joined as a sentence says them: `A`, `A and B`, `A, B and C`. */
+function listed(names: readonly string[]): string {
+  if (names.length <= 1) return names.join('')
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+}
+
+/**
+ * The name the screens give a proposal (FR-233, SRC-294): its title, or, without one, who created
+ * it and the projects it changes, such as `Proposal by alice for Apollo and Borealis`.
+ */
+export function proposalName(
+  proposal: { title: string | null },
+  creator: string,
+  projects: readonly string[],
+): string {
+  return proposal.title ?? `Proposal by ${creator} for ${listed(projects)}`
 }
 
 /** A moment as the screens write it, in the browser's time zone: `12 Nov 2026, 14:05`. */
