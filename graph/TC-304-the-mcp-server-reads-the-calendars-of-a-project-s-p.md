@@ -23,7 +23,7 @@ Verify that the MCP server answers the global calendar and the own days off and 
 
 - Step 1 answers the weekend Saturday and Sunday and the company holiday 2027-03-15; `alice` with no day off and no absence; and `bob` with the day off 2027-03-10 and the absence from 2027-03-20 to 2027-03-22.
 - Step 2 answers the same, except that `bob` has no day off.
-- Step 3 is refused.
+- Step 3 is refused as forbidden, with the status code 403.
 
 ## Negative assertions
 

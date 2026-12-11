@@ -28,7 +28,7 @@ Verify that checking a proposal through the MCP server refuses what creating it 
 
 - Step 1 names group 1 as refused, by its change 1, saying that 2027-03-06 is not a working day of `T`, and group 4 as refused, by its change 2, saying that a cancelled task's status cannot be set.
 - Its preview has `U`'s title going from `U` to `U2` and the new task `New` on 2027-03-08.
-- Step 2 is refused as creating that proposal would be refused for `bob`.
+- Step 2 is refused as forbidden, status code 403, with the message creating that proposal gives `bob`: only the project's read-write members and admins can create a proposal that changes it.
 
 ## Negative assertions
 

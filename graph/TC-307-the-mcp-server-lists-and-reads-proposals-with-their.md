@@ -30,11 +30,12 @@ Verify that the MCP server lists the caller's own proposals and a project's prop
 - Step 2 answers `P1` and `P2`.
 - Step 3 answers `P1` waiting, with no approval, a preview in which `T`'s description goes from `old` to `new`, and no conflict.
 - Step 5 answers `P1` with one conflict: its change of `T`, whose description someone else edited.
-- Step 6 is refused as not visible.
+- Step 6 is refused as the project not being visible to her: status code 403, named `Not Visible`.
 
 ## Negative assertions
 
 - Step 1 does not list `P2`; step 2 does not list `P3`.
+- Step 6's refusal names nothing of `P1`.
 - Reading changes nothing: `T`'s description is still `bob's` after step 6, and every proposal keeps its status.
 
 ## Cleanup

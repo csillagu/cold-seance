@@ -21,12 +21,13 @@ Verify that a title given to a proposal when it is created, through the REST API
 
 ## Expected response
 
-- Step 4 answers the titles `Move T` and `Tidy up`, and no title for the third proposal, through both.
-- Step 5 names the first two proposals `Move T` and `Tidy up`, in the list and on their pages, and the third by `alice` and the projects `Apollo` and `Borealis`.
+- Step 4 answers the titles `Move T` and `Tidy up`, and the title `null` for the third proposal, through both.
+- Step 5 names the first two proposals `Move T` and `Tidy up`, in the list and on their pages, and the third `Proposal by alice for Apollo and Borealis`.
 
 ## Negative assertions
 
 - No proposal is named in the UI by the time it was created alone.
+- Reading the proposals changes none of them: each is still waiting, with no approval.
 
 ## Cleanup
 

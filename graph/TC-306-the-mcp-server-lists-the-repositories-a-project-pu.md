@@ -20,7 +20,7 @@ Verify that the MCP server lists, for a project the caller can read, the reposit
 ## Expected response
 
 - Step 1 answers `acme/widgets` alone, with its id, the owner `acme` and the name `widgets`; its id is the one a proposal assigning it to a task names.
-- Step 2 is refused as the project not being visible.
+- Step 2 is refused as the project not being visible to her: status code 403, named `Not Visible`.
 
 ## Negative assertions
 

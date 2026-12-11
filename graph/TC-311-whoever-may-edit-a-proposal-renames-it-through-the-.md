@@ -26,9 +26,9 @@ Verify that a read-write member or admin of every project a waiting proposal cha
 
 - Step 1 answers `P` titled `Draft`, with `Apollo`'s part approved.
 - Step 3 answers `P` titled `Final`, waiting, last edited after the time step 1 answered, with no part approved.
-- Step 4 is refused with 403.
+- Step 4 is refused as forbidden, status code 403.
 - After step 5, `P` has no title.
-- The rename of step 6 is refused as a conflict.
+- The rename of step 6 is refused as a conflict, status code 409, saying the proposal was rejected.
 
 ## Negative assertions
 

@@ -23,17 +23,17 @@ Through the MCP server, each with the caller's own token:
 5. `erin` sets `C` in progress.
 6. `bob` sets `D` in progress.
 7. `bob` sets `A` to cancelled.
-8. `alice` sets `F` to not started.
+8. `alice` sets `F` to not started, a status other than in progress, on hold or done.
 
 ## Expected response
 
 - Steps 1 to 3 succeed: `A` is in progress, `B` done and `F` on hold, and the audit log records each as made by its caller through the MCP server.
-- Steps 4 to 8 are each refused.
+- Steps 4, 5 and 6 are each refused as forbidden, status code 403; steps 7 and 8 as invalid, status code 400, a task being cancelled only by cancelling it and never set back to not started. Each refusal has a message saying why.
 
 ## Negative assertions
 
 - After the refused steps `E` and `C` are not started, `D` is done, `A` is in progress and `F` on hold.
-- No proposal is created.
+- No proposal is created, and the audit log records nothing for the refused steps.
 
 ## Cleanup
 

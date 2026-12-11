@@ -4,7 +4,7 @@ certainty: assumed
 
 # FR-232: Describe every change a proposal can hold in the MCP server's input schema
 
-The system must describe, in the input schema of the MCP server's tools that create and check a proposal, every kind of change a proposal can hold ([FR-205](FR-205-accept-any-change-to-a-project-s-tasks-in-a-propos.md)) with what each kind has, so that a client can check its arguments against the schema before sending them ([SRC-308](SRC-308-an-mcp-agent-can-make-proposals-that-will-not-be-r.md)).
+The system must describe, in the input schema of the MCP server's tools that create and check a proposal, every kind of change a proposal can hold ([FR-205](FR-205-accept-any-change-to-a-project-s-tasks-in-a-propos.md)) with the fields of each kind, which of them it requires and the values each takes, so that a client can check its arguments against the schema before sending them ([SRC-308](SRC-308-an-mcp-agent-can-make-proposals-that-will-not-be-r.md)).
 
 It serves [UC-011](UC-011-an-ai-agent-proposes-a-plan-change.md).
 
