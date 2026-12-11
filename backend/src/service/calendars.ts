@@ -76,7 +76,8 @@ const ABSENCE_FIELDS = new Set(['from', 'to'])
  * A person's calendar, capacity and absences are changed by the person and by system admins
  * (FR-150). Their capacity can also be read by everyone who can read a project the person can read,
  * as the owner decided in the review of SC-008 (2026-11-04). Who else may read their calendar and
- * absences is not stated, so only the person and system admins may. Every change
+ * absences was not stated, so only the person and system admins could; the owner has since let
+ * everyone who can read a project the person can read read them too (FR-228, SRC-310). Every change
  * is recorded in the audit log (FR-116), in the same transaction; a change that changes nothing
  * records nothing.
  */
@@ -166,9 +167,12 @@ export class CalendarService {
     })
   }
 
-  /** A person's own calendar of holidays (FR-039), for the person and system admins. */
+  /**
+   * A person's own calendar of holidays (FR-039), for the person, system admins, and everyone who
+   * can read a project the person can read (FR-228, SRC-310).
+   */
   async personalCalendarOf(caller: Caller, accountId: string): Promise<PersonalCalendar> {
-    await this.#requireSelfOrSystemAdmin(caller, accountId, 'read')
+    await this.#requireReader(caller, accountId)
     await this.#requireExisting(this.#db, accountId)
     return { accountId, holidays: await readPersonalHolidays(this.#db, accountId) }
   }
@@ -184,7 +188,7 @@ export class CalendarService {
     accountId: string,
     change: unknown,
   ): Promise<PersonalCalendar> {
-    await this.#requireSelfOrSystemAdmin(caller, accountId, 'change')
+    await this.#requireSelfOrSystemAdmin(caller, accountId)
     if (isRecord(change) && Object.hasOwn(change, 'weekendDays')) {
       throw new ServiceError(
         'invalid',
@@ -236,7 +240,7 @@ export class CalendarService {
    */
   async capacityOf(caller: Caller, accountId: string): Promise<Capacity> {
     if (!(await this.#sharesReadableProject(caller.accountId, accountId))) {
-      await this.#requireSelfOrSystemAdmin(caller, accountId, 'read', CAPACITY_READ_REFUSAL)
+      await this.#requireSelfOrSystemAdmin(caller, accountId, CAPACITY_READ_REFUSAL)
     }
     const [row] = await this.#db
       .select({ capacity: accounts.capacity })
@@ -251,7 +255,7 @@ export class CalendarService {
    * `MAX_CAPACITY`. Only the person and system admins may (FR-150).
    */
   async setCapacity(caller: Caller, accountId: string, capacity: unknown): Promise<Capacity> {
-    await this.#requireSelfOrSystemAdmin(caller, accountId, 'change')
+    await this.#requireSelfOrSystemAdmin(caller, accountId)
     if (
       typeof capacity !== 'number' ||
       !Number.isInteger(capacity) ||
@@ -283,9 +287,12 @@ export class CalendarService {
     })
   }
 
-  /** A person's absences, earliest first (FR-038), for the person and system admins. */
+  /**
+   * A person's absences, earliest first (FR-038), for the person, system admins, and everyone who
+   * can read a project the person can read (FR-228, SRC-310).
+   */
   async absencesOf(caller: Caller, accountId: string): Promise<Absence[]> {
-    await this.#requireSelfOrSystemAdmin(caller, accountId, 'read')
+    await this.#requireReader(caller, accountId)
     await this.#requireExisting(this.#db, accountId)
     return this.#db
       .select(absenceColumns)
@@ -299,7 +306,7 @@ export class CalendarService {
    * `to`, both included (FR-038, DD-011). Only the person and system admins may (FR-150).
    */
   async recordAbsence(caller: Caller, accountId: string, absence: unknown): Promise<Absence> {
-    await this.#requireSelfOrSystemAdmin(caller, accountId, 'change')
+    await this.#requireSelfOrSystemAdmin(caller, accountId)
     const fields = changeFields(absence, ABSENCE_FIELDS, 'an absence')
     const { from, to } = fields
     if (!isDate(from) || !isDate(to)) {
@@ -330,7 +337,7 @@ export class CalendarService {
 
   /** Removes one of a person's absences (FR-038). Only the person and system admins may (FR-150). */
   async removeAbsence(caller: Caller, accountId: string, absenceId: string): Promise<void> {
-    await this.#requireSelfOrSystemAdmin(caller, accountId, 'change')
+    await this.#requireSelfOrSystemAdmin(caller, accountId)
     if (!isUuid(absenceId)) throw noSuchAbsence()
     await this.#db.transaction(async (tx) => {
       const [removed] = await tx
@@ -360,24 +367,27 @@ export class CalendarService {
   }
 
   /**
+   * Refuses to read a person's calendar and absences anyone but the person, system admins and
+   * those who can read a project the person can read (FR-228); refused before anything else is
+   * checked, as `#requireSelfOrSystemAdmin` is.
+   */
+  async #requireReader(caller: Caller, accountId: string): Promise<void> {
+    if (await this.#sharesReadableProject(caller.accountId, accountId)) return
+    await this.#requireSelfOrSystemAdmin(caller, accountId, CALENDAR_READ_REFUSAL)
+  }
+
+  /**
    * Refused before anything else is checked, so a refusal tells nothing about other accounts or
    * what they hold.
    */
   async #requireSelfOrSystemAdmin(
     caller: Caller,
     accountId: string,
-    doing: 'read' | 'change',
-    refusal?: string,
+    refusal = CHANGE_REFUSAL,
   ): Promise<void> {
     if (caller.accountId === accountId && isUuid(accountId)) return
     if (!(await isSystemAdmin(this.#db, caller.accountId))) {
-      throw new ServiceError(
-        'forbidden',
-        refusal ??
-          (doing === 'change'
-            ? "Only the person themselves and system admins can change a person's capacity, absences and calendar"
-            : "Only the person themselves and system admins can see a person's absences and calendar"),
-      )
+      throw new ServiceError('forbidden', refusal)
     }
     if (!isUuid(accountId)) throw noSuchAccount()
   }
@@ -413,6 +423,12 @@ export interface ReadableProjects {
 
 /** Until a role store is given: nobody can read any project. */
 const noReadableProjects: ReadableProjects = { readableProjects: async () => new Set() }
+
+const CHANGE_REFUSAL =
+  "Only the person themselves and system admins can change a person's capacity, absences and calendar"
+
+const CALENDAR_READ_REFUSAL =
+  "Only the person themselves, system admins and people who can read a project the person can read can see a person's absences and calendar"
 
 const CAPACITY_READ_REFUSAL =
   "Only the person themselves, system admins and people who can read a project the person can read can see a person's capacity"

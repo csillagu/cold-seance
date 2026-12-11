@@ -79,6 +79,8 @@ Nobody's tasks are moved because of an absence or a change of capacity. The affe
 
 **Your working calendar** (**Your account → Working calendar**) holds your own days off, such as the public holidays of your country. Tasks you are assigned to are not scheduled on them. You have no weekend of your own: the company calendar's applies to everyone. If you leave your calendar empty, the company calendar alone applies to you.
 
+**Who sees them:** your capacity, your working calendar and your absences can be read by you, by system admins, and by everyone who can read a project you can read, so that whoever plans your work sees when you are off. Only you and system admins can change them.
+
 [How the schedule is worked out](planning.md#how-the-schedule-is-worked-out) shows how these combine.
 
 ## Your GitHub account

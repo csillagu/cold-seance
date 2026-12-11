@@ -137,34 +137,60 @@ export class ProposalPreviewService {
     )
     const after = await readTasks(tx, this.#assignments, projectIds)
     const flagsAfter = await detectRedFlags(tx)
-
-    const keyOf = new Map([...created].map(([key, id]) => [id, key]))
-    const differences: TaskDifference[] = []
-    for (const task of after.values()) {
-      const previous = before.get(task.id) ?? null
-      if (previous && JSON.stringify(previous) === JSON.stringify(task)) continue
-      differences.push({
-        taskId: task.id,
-        projectId: task.projectId,
-        newTask: keyOf.get(task.id) ?? null,
-        before: previous,
-        after: task,
-      })
-    }
-
-    const identity = (flag: FoundFlag) => `${flag.projectId} ${flag.key}`
-    const raised = new Set(flagsBefore.map(identity))
-    const changed = new Set(projectIds)
     const readable = await this.#roles.readableProjects(caller.accountId, tx)
-    const newRedFlags = flagsAfter.filter(
-      (flag) =>
-        changed.has(flag.projectId) &&
-        !raised.has(identity(flag)) &&
-        (!('blocker' in flag.detail) ||
-          !flag.detail.crossProject ||
-          (readable.has(flag.detail.task.projectId) &&
-            readable.has(flag.detail.blocker.projectId))),
-    )
-    return { proposalId: proposal.id, planVersion: version, differences, newRedFlags }
+    return {
+      proposalId: proposal.id,
+      planVersion: version,
+      differences: differencesOf(before, after, created),
+      newRedFlags: newRedFlagsOf(flagsBefore, flagsAfter, projectIds, readable),
+    }
   }
+}
+
+/**
+ * Each task of `after` that is not in `before` or differs from it there, in the order of `after`,
+ * a task created being named by the key `created` gives it.
+ */
+export function differencesOf(
+  before: ReadonlyMap<string, PreviewedTask>,
+  after: ReadonlyMap<string, PreviewedTask>,
+  created: ReadonlyMap<string, string>,
+): TaskDifference[] {
+  const keyOf = new Map([...created].map(([key, id]) => [id, key]))
+  const differences: TaskDifference[] = []
+  for (const task of after.values()) {
+    const previous = before.get(task.id) ?? null
+    if (previous && JSON.stringify(previous) === JSON.stringify(task)) continue
+    differences.push({
+      taskId: task.id,
+      projectId: task.projectId,
+      newTask: keyOf.get(task.id) ?? null,
+      before: previous,
+      after: task,
+    })
+  }
+  return differences
+}
+
+/**
+ * The red flags of `after` raised in one of the projects `projectIds` that `before` does not
+ * raise (DD-029); one across a project boundary only if both its projects are `readable`.
+ */
+export function newRedFlagsOf(
+  before: readonly FoundFlag[],
+  after: readonly FoundFlag[],
+  projectIds: readonly string[],
+  readable: ReadonlySet<string>,
+): FoundFlag[] {
+  const identity = (flag: FoundFlag) => `${flag.projectId} ${flag.key}`
+  const raised = new Set(before.map(identity))
+  const changed = new Set(projectIds)
+  return after.filter(
+    (flag) =>
+      changed.has(flag.projectId) &&
+      !raised.has(identity(flag)) &&
+      (!('blocker' in flag.detail) ||
+        !flag.detail.crossProject ||
+        (readable.has(flag.detail.task.projectId) && readable.has(flag.detail.blocker.projectId))),
+  )
 }

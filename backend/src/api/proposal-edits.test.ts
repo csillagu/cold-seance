@@ -21,6 +21,7 @@ const PROPOSAL: Proposal = {
   id: P1,
   createdBy: ERIN,
   channel: 'mcp',
+  title: null,
   createdAt: AT,
   lastEditedAt: AT,
   status: 'rejected',

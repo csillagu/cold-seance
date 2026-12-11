@@ -1,6 +1,7 @@
 import type { Database } from '../db/client.ts'
 import type { RepositoryReach } from '../github/repository-reach.ts'
 import { AccountService } from './accounts.ts'
+import { AgentCalendarService } from './agent-calendars.ts'
 import { AgentReadService } from './agent-reads.ts'
 import { ApiTokenService } from './api-tokens.ts'
 import { AuditLogService } from './audit.ts'
@@ -17,6 +18,7 @@ import { ProjectRepositoryService } from './project-repositories.ts'
 import { ProjectRoleService } from './project-roles.ts'
 import { ProjectService } from './projects.ts'
 import { ProposalApprovalService } from './proposal-approval.ts'
+import { ProposalCheckService } from './proposal-check.ts'
 import { ProposalConflictService } from './proposal-conflicts.ts'
 import { ProposalEditService } from './proposal-edits.ts'
 import { ProposalPreviewService } from './proposal-preview.ts'
@@ -46,6 +48,8 @@ import { ViolationService } from './violations.ts'
  */
 export interface Services {
   accounts: AccountService
+  /** The calendars an AI agent reads through the MCP server (SC-140). */
+  agentCalendars: AgentCalendarService
   /** The reads an AI agent makes through the MCP server (SC-137, SC-138, SC-139). */
   agentReads: AgentReadService
   apiTokens: ApiTokenService
@@ -70,6 +74,8 @@ export interface Services {
   projects: ProjectService
   /** Approving each project's part of a proposal, which applies it once all are (SC-048). */
   proposalApproval: ProposalApprovalService
+  /** Checking a proposal before it is created, storing nothing (SC-142). */
+  proposalCheck: ProposalCheckService
   /** A proposal's conflicts with edits made to the plan since (SC-047). */
   proposalConflicts: ProposalConflictService
   /** Editing a proposal one group at a time, and rejecting it (SC-045). */
@@ -171,6 +177,7 @@ export function createServices(db: Database, options: ServiceOptions = {}): Serv
   const taskLinks = new TaskLinkService(db, audit, projectRoles)
   return {
     accounts,
+    agentCalendars: new AgentCalendarService(db, calendars, projectRoles),
     agentReads: new AgentReadService(
       db,
       {
@@ -205,6 +212,15 @@ export function createServices(db: Database, options: ServiceOptions = {}): Serv
       viewFilter,
       projectRepositories,
       { changes, today: options.today, now: options.now },
+    ),
+    proposalCheck: new ProposalCheckService(
+      db,
+      proposals,
+      audit,
+      projectRoles,
+      viewFilter,
+      projectRepositories,
+      options.today,
     ),
     proposalConflicts: new ProposalConflictService(db, proposals),
     proposalEdits: new ProposalEditService(db, audit, projectRoles, proposals, options.now),

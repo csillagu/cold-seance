@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi, type FakeAnswer, UNAUTHENTICATED } from '../test/fetch.ts'
 import { ProjectPage } from './ProjectPage.tsx'
+import { formatWhen } from '../proposals/proposal.ts'
 import { NO_SUCH_PROPOSAL, ProposalPage } from './ProposalPage.tsx'
 import { ProposalsPage } from './ProposalsPage.tsx'
 
@@ -17,6 +18,7 @@ const proposal = {
   id: P1,
   createdBy: ALICE,
   channel: 'mcp',
+  title: null as string | null,
   createdAt: '2026-11-12T10:00:00.000Z',
   lastEditedAt: '2026-11-12T10:00:00.000Z',
   status: 'waiting',
@@ -94,6 +96,8 @@ function answers(overrides: Record<string, FakeAnswer> = {}) {
         return { status: 200, body: [task(A, 'A'), task(B, 'B')] }
       case `/api/projects/${APOLLO}/proposals`:
         return { status: 200, body: [proposal] }
+      case '/api/projects':
+        return { status: 200, body: [{ id: APOLLO, name: 'Apollo' }] }
       default:
         return { status: 404, body: { statusCode: 404, error: 'Not Found', message: 'Not found' } }
     }
@@ -224,7 +228,7 @@ describe("the project's proposals (SC-034)", () => {
 
     const table = await screen.findByRole('table', { name: 'Proposals of Apollo' })
     expect(screen.getByRole('link', { name: 'Proposals' })).toHaveAttribute('aria-current', 'page')
-    const link = within(table).getByRole('link', { name: /^Proposal of / })
+    const link = within(table).getByRole('link', { name: 'Proposal by alice for Apollo' })
     expect(link).toHaveAttribute('href', `/proposals/${P1}`)
     const row = link.closest('tr')
     if (!row) throw new Error('The proposal has no row')
@@ -232,7 +236,33 @@ describe("the project's proposals (SC-034)", () => {
       within(row)
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
-    ).toEqual(['alice', 'Waiting for review', '1'])
+    ).toEqual(['alice', formatWhen(proposal.createdAt), 'Waiting for review', '1'])
+  })
+
+  it('TC-310: names a proposal by its title, or by who created it and the projects it changes', async () => {
+    const BOREALIS = '00000000-0000-4000-8000-000000000002'
+    const titled = { ...proposal, title: 'Move T' }
+    const untitled = { ...proposal, id: 'p2', projectIds: [APOLLO, BOREALIS] }
+    fakeApi(
+      answers({
+        [`/api/projects/${APOLLO}/proposals`]: { status: 200, body: [titled, untitled] },
+        '/api/projects': {
+          status: 200,
+          body: [
+            { id: APOLLO, name: 'Apollo' },
+            { id: BOREALIS, name: 'Borealis' },
+          ],
+        },
+      }),
+    )
+    renderAt(`/projects/${APOLLO}/proposals`)
+
+    const table = await screen.findByRole('table', { name: 'Proposals of Apollo' })
+    expect(
+      within(table)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Move T', 'Proposal by alice for Apollo and Borealis'])
   })
 
   it('says so when no proposal changes the project', async () => {
@@ -599,5 +629,79 @@ describe('the proposal approve and reject controls (SC-072)', () => {
     const review = await screen.findByRole('region', { name: 'Review' })
     fireEvent.click(within(review).getByRole('button', { name: 'Approve' }))
     expect(await within(review).findByRole('alert')).toHaveTextContent(message)
+  })
+})
+
+describe("the proposal's name and its renaming (SC-143)", () => {
+  it('heads the page with the title, or with who created it and the projects it changes', async () => {
+    fakeApi(answers())
+    renderAt(`/proposals/${P1}`)
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Proposal by alice for Apollo' }),
+    ).toBeInTheDocument()
+  })
+
+  it('renames the proposal, and removes its title when the field is left empty', async () => {
+    let title: string | null = 'Move T'
+    const base = answers()
+    const requests = fakeApi((method, path) => {
+      if (method === 'PUT' && path === `/api/proposals/${P1}/title`) {
+        return { status: 200, body: { ...proposal, title } }
+      }
+      if (path === `/api/proposals/${P1}`) return { status: 200, body: { ...proposal, title } }
+      return base(method, path)
+    })
+    renderAt(`/proposals/${P1}`)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Move T' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }))
+    const form = screen.getByRole('form', { name: 'Rename the proposal' })
+    expect(within(form).getByLabelText('Title')).toHaveValue('Move T')
+    fireEvent.change(within(form).getByLabelText('Title'), { target: { value: 'Move T later' } })
+    title = 'Move T later'
+    fireEvent.click(within(form).getByRole('button', { name: 'Save title' }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Move T later' }),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }))
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: '  ' } })
+    title = null
+    fireEvent.click(screen.getByRole('button', { name: 'Save title' }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Proposal by alice for Apollo' }),
+    ).toBeInTheDocument()
+    expect(requests.filter((request) => request.method === 'PUT')).toEqual([
+      { method: 'PUT', path: `/api/proposals/${P1}/title`, body: { title: 'Move T later' } },
+      { method: 'PUT', path: `/api/proposals/${P1}/title`, body: { title: null } },
+    ])
+  })
+
+  it("shows the API's refusal of a rename", async () => {
+    const message =
+      "Only the project's read-write members and admins can edit or reject a proposal that changes it"
+    fakeApi(
+      answers({
+        [`/api/proposals/${P1}/title`]: {
+          status: 403,
+          body: { statusCode: 403, error: 'Forbidden', message },
+        },
+      }),
+    )
+    renderAt(`/proposals/${P1}`)
+    fireEvent.click(await screen.findByRole('button', { name: 'Rename' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save title' }))
+    expect(await screen.findByText(message)).toBeInTheDocument()
+  })
+
+  it('offers no rename for a proposal that no longer waits for review', async () => {
+    fakeApi(
+      answers({
+        [`/api/proposals/${P1}`]: { status: 200, body: { ...proposal, status: 'rejected' } },
+      }),
+    )
+    renderAt(`/proposals/${P1}`)
+    await screen.findByRole('heading', { level: 1, name: 'Proposal by alice for Apollo' })
+    expect(screen.queryByRole('button', { name: 'Rename' })).not.toBeInTheDocument()
   })
 })

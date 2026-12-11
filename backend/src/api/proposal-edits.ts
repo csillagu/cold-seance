@@ -20,7 +20,8 @@ const REFUSALS =
   'the proposal waits for review: a rejected or expired proposal is refused with 409.'
 
 /**
- * The routes that edit a proposal one group at a time, and reject it (SC-045, SC-026). They only
+ * The routes that edit a proposal one group at a time, rename it (SC-143), and reject it (SC-045,
+ * SC-026). They only
  * translate the request; the service layer decides what is allowed (DD-039).
  */
 export const proposalEditRoutes: FastifyPluginAsync<RouteGroupOptions> = async (
@@ -74,6 +75,33 @@ export const proposalEditRoutes: FastifyPluginAsync<RouteGroupOptions> = async (
         callerOf(request),
         request.params.proposalId,
         request.params.groupId,
+      ),
+  )
+
+  group.put<{ Params: { proposalId: string }; Body: { title?: unknown } }>(
+    '/:proposalId/title',
+    {
+      schema: {
+        description:
+          'Renames the proposal: `title` is its new title, or null to remove it. A rename is an ' +
+          "edit: it changes nothing in the plan, starts the proposal's 24 hours again, and asks " +
+          `each project to approve it again. ${REFUSALS}`,
+        params: proposalParams,
+        // No type, so that Fastify does not coerce a value: the service decides what a title is.
+        body: {
+          type: 'object',
+          required: ['title'],
+          properties: { title: { description: 'The new title, or null for none' } },
+          additionalProperties: false,
+        },
+        response: { 200: proposal },
+      },
+    },
+    async (request) =>
+      services.proposalEdits.renameProposal(
+        callerOf(request),
+        request.params.proposalId,
+        request.body.title,
       ),
   )
 

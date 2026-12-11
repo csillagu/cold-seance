@@ -69,7 +69,8 @@ Load it into a tool such as [Swagger Editor](https://editor.swagger.io/) or Post
 | A project's red flags | `GET /api/projects/{projectId}/red-flags` |
 | The Gantt as Mermaid | `GET /api/projects/{projectId}/gantt/mermaid` |
 | Your notifications | `GET /api/notifications` |
-| Create a proposal | `POST /api/proposals`. See [AI proposals](mcp-and-proposals.md#the-proposal-format). |
+| Create a proposal | `POST /api/proposals`, with `groups` and an optional `title`. See [AI proposals](mcp-and-proposals.md#the-proposal-format). |
+| Rename a proposal | `PUT /api/proposals/{proposalId}/title` with `{ "title": "..." }`, or `null` to remove it. A rename is an edit: each project approves the proposal again. |
 | A project's proposals | `GET /api/projects/{projectId}/proposals` |
 
 The OpenAPI description has the exact parameters and bodies of these and every other route: members, groups, repositories, calendars, baselines, saved views and more.

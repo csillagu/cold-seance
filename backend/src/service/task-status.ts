@@ -4,7 +4,7 @@ import { TASK_STATUSES, tasks } from '../db/schema.ts'
 import type { Actor, AuditLogService, GitHubUser } from './audit.ts'
 import type { Caller } from './caller.ts'
 import { ServiceError } from './errors.ts'
-import type { TaskStatus } from './permissions.ts'
+import { allowsStatusChange, type StatusChange, type TaskStatus } from './permissions.ts'
 import type { ProjectRoleService } from './project-roles.ts'
 import { isUuid } from './system-admins.ts'
 import { TaskAssignments } from './assignment.ts'
@@ -93,8 +93,17 @@ export class TaskStatusService {
    * project, as invalid if `status` is not in progress, on hold or done or the task is cancelled,
    * as forbidden if the caller's role does not allow the change, and as a conflict if the task's
    * relations forbid it (SC-037).
+   *
+   * With `ownTask`, as through the MCP server without a proposal (FR-235, SRC-309), the change is
+   * also refused as forbidden unless a contributor could make it: the task assigned to the caller
+   * and not done, whatever the caller's role, read-only still refused.
    */
-  async setStatus(caller: Caller, taskId: string, status: unknown): Promise<Task> {
+  async setStatus(
+    caller: Caller,
+    taskId: string,
+    status: unknown,
+    { ownTask = false }: { ownTask?: boolean } = {},
+  ): Promise<Task> {
     return this.#db.transaction(async (tx) => {
       // Visibility is checked before the task is locked, so that someone with no role in its
       // project cannot hold it up; then it is locked, so that what the checks read, its status
@@ -115,6 +124,7 @@ export class TaskStatusService {
           { assignees: found.assignees, from: found.status, to },
           tx,
         )
+        if (ownTask) requireOwnTask(caller, { assignees: found.assignees, from: found.status, to })
         await lockRelations(tx)
         // And the plan's lock, in the order the scheduler takes them (SC-004): a change of dates
         // writes the rows of a task's parent and of the tasks it blocks, which the constraint
@@ -133,6 +143,8 @@ export class TaskStatusService {
         { assignees: current.assignees, from: current.status, to },
         tx,
       )
+      if (ownTask)
+        requireOwnTask(caller, { assignees: current.assignees, from: current.status, to })
       if (to === current.status) return this.#out(tx, current)
       await checkStatusConstraints(tx, current, to)
       return this.#out(tx, await this.#move(tx, caller, current, to))
@@ -221,6 +233,20 @@ function move(current: TaskRow, to: TaskStatus, today: Today): ActualDates {
 }
 
 /** Why the transitions do not set a task in status `from` to `to`. */
+/**
+ * Refuses, as forbidden, a status change a contributor could not make (FR-235): one of a task not
+ * assigned to the caller, or of a done task. The role check has already been made.
+ */
+function requireOwnTask(caller: Caller, change: StatusChange): void {
+  if (!allowsStatusChange('contributor', caller.accountId, change)) {
+    throw new ServiceError(
+      'forbidden',
+      'Through the MCP server, without a proposal, you can only mark a task you are assigned to ' +
+        'as in progress, on hold or done, and not reopen a done one; propose any other change',
+    )
+  }
+}
+
 function refusal(from: TaskStatus, to: TaskStatus): string {
   if (to === 'cancelled') return 'A task is cancelled by cancelling it, not by setting its status'
   if (from === 'cancelled') return 'The status of a cancelled task cannot be set'

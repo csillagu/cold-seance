@@ -317,7 +317,7 @@ describe('the calendar service', () => {
     it('refuses anyone else, reading or changing, before looking at what they sent', async () => {
       const read = await refused(service.personalCalendarOf(by(bob), alice.id), 'forbidden')
       expect(read.message).toBe(
-        "Only the person themselves and system admins can see a person's absences and calendar",
+        "Only the person themselves, system admins and people who can read a project the person can read can see a person's absences and calendar",
       )
       const change = await refused(
         service.changePersonalCalendar(by(bob), alice.id, 'junk'),
@@ -432,14 +432,30 @@ describe('the calendar service', () => {
         await refused(service.capacityOf(by(bob), alice.id), 'forbidden')
       })
 
-      it('gives them neither the absences, nor the calendar, nor a change of the capacity', async () => {
+      it('gives them the absences and the calendar too (FR-228), but no change to any of them', async () => {
         const project = await insertProject(x.db, root)
         await grantRole(x.db, alice, project, 'read-only')
         await grantRole(x.db, bob, project, 'admin')
-        await refused(service.absencesOf(by(bob), alice.id), 'forbidden')
-        await refused(service.personalCalendarOf(by(bob), alice.id), 'forbidden')
+        await service.recordAbsence(by(alice), alice.id, { from: '2027-08-02', to: '2027-08-03' })
+        await service.changePersonalCalendar(by(alice), alice.id, { addHolidays: ['2027-08-16'] })
+        expect(await service.absencesOf(by(bob), alice.id)).toMatchObject([
+          { accountId: alice.id, from: '2027-08-02', to: '2027-08-03' },
+        ])
+        expect(await service.personalCalendarOf(by(bob), alice.id)).toEqual({
+          accountId: alice.id,
+          holidays: ['2027-08-16'],
+        })
         await refused(service.setCapacity(by(bob), alice.id, 50), 'forbidden')
+        await refused(
+          service.recordAbsence(by(bob), alice.id, { from: '2027-08-09', to: '2027-08-09' }),
+          'forbidden',
+        )
+        await refused(
+          service.changePersonalCalendar(by(bob), alice.id, { addHolidays: ['2027-08-17'] }),
+          'forbidden',
+        )
         expect((await service.capacityOf(by(alice), alice.id)).capacity).toBe(100)
+        expect(await service.absencesOf(by(alice), alice.id)).toHaveLength(1)
       })
     })
 
