@@ -9,7 +9,7 @@
 # The base image is pinned to an exact Node.js version and digest, so a rebuild gets the same base;
 # Dependabot proposes each new patch or minor release of it as a pull request. Its major version
 # follows .nvmrc, and Dependabot leaves it alone.
-FROM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS base
+FROM node:26.15.0-alpine3.24@sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392 AS base
 
 # Builds both packages with every dependency, dev ones included.
 FROM base AS build
